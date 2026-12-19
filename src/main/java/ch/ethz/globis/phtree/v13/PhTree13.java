@@ -20,6 +20,7 @@
 package ch.ethz.globis.phtree.v13;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;
@@ -320,7 +321,81 @@ public class PhTree13<T> implements PhTree<T> {
 		return (T) value;
 	}
 
+	@SuppressWarnings("unchecked")
+	@Override
+	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
+		if (getRoot() == null) {
+			return false;
+		}
+		if (Arrays.equals(oldKey, newKey)) {
+			return PhTree.super.relocate(oldKey, newKey, handler);
+		}
 
+		// Find the old entry and remember the path to it.
+		Node[] stack = new Node[64];
+		int stackSize = 0;
+		Object o = getRoot();
+		while (o instanceof Node) {
+			Node currentNode = (Node) o;
+			stack[stackSize++] = currentNode;
+			o = currentNode.doIfMatching(oldKey, true, null, null, null, this);
+		}
+		if (o == null) {
+			return false;
+		}
+		T oldEntry = PhTreeHelper.unmaskNull(o);
+		if (!handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
+
+		Node leaf = stack[stackSize - 1];
+		Node leafParent = stackSize > 1 ? stack[stackSize - 2] : null;
+		int insertRequired;
+		if (remainder == null) {
+			// Remove the old entry. If the new key fits into the same slot, the key is
+			// rewritten in place, otherwise we get the bit position where the keys differ.
+			int[] insertRequiredHolder = new int[]{NO_INSERT_REQUIRED};
+			leaf.doIfMatching(oldKey, false, leafParent, newKey, insertRequiredHolder, this);
+			if (insertRequiredHolder[0] == NO_INSERT_REQUIRED) {
+				// Key rewritten in place. The slot belonged to the old key, so the new key
+				// had no entry yet.
+				T newEntry = handler.merge(null);
+				leaf.doCompute(newKey, false, leafParent, this, (k, v) -> newEntry);
+				return true;
+			}
+			insertRequired = insertRequiredHolder[0];
+			// The lowest node may have been merged into its parent, except if it is the root.
+			if (leaf.getEntryCount() == 0 && stackSize > 1) {
+				stackSize--;
+			}
+		} else {
+			// Keep the remainder at the old key.
+			leaf.doCompute(oldKey, false, leafParent, this, (k, v) -> remainder);
+			long diff = 0;
+			for (int i = 0; i < oldKey.length; i++) {
+				diff |= oldKey[i] ^ newKey[i];
+			}
+			insertRequired = Long.SIZE - Long.numberOfLeadingZeros(diff);
+		}
+
+		// Insert from the lowest node that contains both keys. This avoids a second
+		// traversal from the root and extracting and checking infixes.
+		while (stackSize > 0) {
+			Node node = stack[--stackSize];
+			if (node.getPostLen() + 1 >= insertRequired) {
+				Node parent = stackSize > 0 ? stack[stackSize - 1] : null;
+				o = node;
+				while (o instanceof Node) {
+					Node currentNode = (Node) o;
+					o = currentNode.doCompute(newKey, true, parent, this, (k, v) -> handler.merge((T) v));
+					parent = currentNode;
+				}
+				return true;
+			}
+		}
+		throw new IllegalStateException("No node found for inserting relocated entry");
+	}
 
 	// Overrides of new  Java 8 methods
 

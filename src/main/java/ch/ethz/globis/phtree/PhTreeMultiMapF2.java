@@ -303,22 +303,60 @@ public class PhTreeMultiMapF2<T> {
     }
 
     /**
-     * Update the key of an entry. Update may fail if the old key does not exist, or
-     * if the new key already exists.
+     * Move a value from one key to another. Other values stored at the old key stay there,
+     * and the value is added to any values that are already stored at the new key.
      *
      * @param oldKey old key
      * @param value  value
      * @param newKey new key
-     * @return the value (can be {@code null}) associated with the updated key if
-     * the key could be updated, otherwise {@code null}.
+     * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
      */
     public boolean update(double[] oldKey, T value, double[] newKey) {
-        // TODO OPTIMIZE
-        if (remove(oldKey, value)) {
-            put(newKey, value);
-            return true;
-        }
-        return false;
+        return pht.relocate(pre(oldKey), pre(newKey), relocateHandler(value));
+    }
+
+    private PhTree.RelocateHandler<Object> relocateHandler(T value) {
+        return new PhTree.RelocateHandler<Object>() {
+            @Override
+            public boolean canMove(Object entry) {
+                if (entry instanceof ArrayList) {
+                    return asList(entry).contains(value);
+                }
+                return Objects.equals(value, entry);
+            }
+
+            @Override
+            public Object remainder(Object entry) {
+                if (entry instanceof ArrayList) {
+                    ArrayList<T> list = asList(entry);
+                    list.remove(value);
+                    if (list.size() == 1) {
+                        T v = list.get(0);
+                        list.clear();
+                        pool.offer(list);
+                        return v;
+                    }
+                    return list;
+                }
+                return null;
+            }
+
+            @Override
+            public Object merge(Object entry) {
+                if (entry == null) {
+                    return value;
+                }
+                ArrayList<T> list;
+                if (entry instanceof ArrayList) {
+                    list = asList(entry);
+                } else {
+                    list = newList();
+                    list.add(asT(entry));
+                }
+                list.add(value);
+                return list;
+            }
+        };
     }
 
     /**

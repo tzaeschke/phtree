@@ -19,6 +19,7 @@
  */
 package ch.ethz.globis.phtree;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -184,6 +185,75 @@ public interface PhTree<T> {
 	 * updated, otherwise {@code null}.
 	 */
 	T update(long[] oldKey, long[] newKey);
+
+	/**
+	 * Callbacks for {@link #relocate(long[], long[], RelocateHandler)}. They decide which part
+	 * of the entry at the old key is moved and how it is combined with the entry at the new key.
+	 * This allows, for example, multimaps to move a single value out of a collection.
+	 *
+	 * @param <T> value type of the tree
+	 */
+	interface RelocateHandler<T> {
+		/**
+		 * @param oldEntry the entry currently stored at the old key
+		 * @return {@code false} to abort the relocation without changing the tree.
+		 */
+		default boolean canMove(T oldEntry) {
+			return true;
+		}
+
+		/**
+		 * @param oldEntry the entry currently stored at the old key
+		 * @return the entry that should remain at the old key, or {@code null} if the old key
+		 * should be removed.
+		 */
+		T remainder(T oldEntry);
+
+		/**
+		 * @param newEntry the entry currently stored at the new key, or {@code null} if there is none
+		 * @return the entry to store at the new key. Must not be {@code null}.
+		 */
+		T merge(T newEntry);
+	}
+
+	/**
+	 * Move (part of) an entry from one key to another. The handler is called first with the
+	 * entry at the old key ({@link RelocateHandler#canMove(Object)} and
+	 * {@link RelocateHandler#remainder(Object)}) and then with the entry at the new key
+	 * ({@link RelocateHandler#merge(Object)}).
+	 * <p>
+	 * Implementations may override this with a faster version that avoids two full tree traversals.
+	 *
+	 * @param oldKey the old key
+	 * @param newKey the new key
+	 * @param handler callbacks that split the old entry and merge into the new entry
+	 * @return {@code true} if the relocation happened, {@code false} if the old key does not exist
+	 * or the handler aborted.
+	 */
+	default boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
+		boolean[] moved = {false};
+		if (Arrays.equals(oldKey, newKey)) {
+			computeIfPresent(oldKey, (k, e) -> {
+				if (!handler.canMove(e)) {
+					return e;
+				}
+				moved[0] = true;
+				return handler.merge(handler.remainder(e));
+			});
+			return moved[0];
+		}
+		computeIfPresent(oldKey, (k, e) -> {
+			if (!handler.canMove(e)) {
+				return e;
+			}
+			moved[0] = true;
+			return handler.remainder(e);
+		});
+		if (moved[0]) {
+			compute(newKey, (k, e) -> handler.merge(e));
+		}
+		return moved[0];
+	}
 
 	/**
 	 * Same as {@link #query(long[], long[])}, except that it returns a list

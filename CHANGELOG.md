@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
+ -> Should avoid a lot of conversion.
+
+- Implemented proper "move" functions for MM
 - Added `PhTreeMultiMapSolidF2`, a multimap for solids(boxes). 
   It is called `F2` because it is analogous to `PhTreeMultimapF2` 
   [#45](https://github.com/tzaeschke/phtree/pull/45)
