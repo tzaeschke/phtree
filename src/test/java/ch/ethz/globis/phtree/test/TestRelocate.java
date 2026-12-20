@@ -22,20 +22,24 @@ import ch.ethz.globis.phtree.PhTree.RelocateHandler;
 import ch.ethz.globis.phtree.PhTreeMultiMapF2;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2;
 import ch.ethz.globis.phtree.v13.PhTree13;
+import ch.ethz.globis.phtree.v16.PhTree16;
+import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 import org.junit.Test;
 
 import java.util.*;
+import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.*;
 
 public class TestRelocate {
 
     /**
-     * Values are counters. A relocation moves part of the counter to the new key and adds it to
-     * the counter there. This exercises both the "remainder stays" and "old key removed" paths.
+     * Values are counters. A relocation moves half of the counter (rounded up) to the new key
+     * and adds it to the counter there. This covers both "remainder stays" and "old key removed".
      */
     private static class SplitHandler implements RelocateHandler<Integer> {
-        int moved;
+        private int moved;
 
         @Override
         public Integer remainder(Integer oldEntry) {
@@ -50,188 +54,134 @@ public class TestRelocate {
         }
     }
 
+    /** Keys include negative values to cover differences in the sign bit. */
     private static long[] randomKey(Random r, int dim, int range) {
-        long[] key = new long[dim];
-        for (int d = 0; d < dim; d++) {
-            // include negative values to hit differences in the sign bit
-            key[d] = r.nextInt(2 * range) - range;
-        }
-        return key;
-    }
-
-    private static void checkTree(PhTree<Integer> tree, Map<List<Long>, Integer> ref) {
-        assertEquals(ref.size(), tree.size());
-        for (Map.Entry<List<Long>, Integer> e : ref.entrySet()) {
-            long[] key = e.getKey().stream().mapToLong(Long::longValue).toArray();
-            assertEquals(e.getValue(), tree.get(key));
-        }
+        return r.longs(dim, -range, range).toArray();
     }
 
     private static List<Long> asList(long[] key) {
-        List<Long> list = new ArrayList<>(key.length);
-        for (long k : key) {
-            list.add(k);
-        }
-        return list;
+        return Arrays.stream(key).boxed().collect(Collectors.toList());
     }
 
-    private void runRelocate(PhTree<Integer> tree, int dim, int range, long seed) {
-        Random r = new Random(seed);
-        Map<List<Long>, Integer> ref = new HashMap<>();
-        for (int i = 0; i < 300; i++) {
-            long[] key = randomKey(r, dim, range);
-            int value = 1 + r.nextInt(8);
-            tree.put(key, value);
-            ref.put(asList(key), value);
-        }
-        checkTree(tree, ref);
+    private static void check(PhTree<Integer> tree, Map<List<Long>, Integer> ref) {
+        assertEquals(ref.size(), tree.size());
+        ref.forEach((k, v) -> assertEquals(v, tree.get(k.stream().mapToLong(Long::longValue).toArray())));
+    }
 
-        SplitHandler handler = new SplitHandler();
-        for (int i = 0; i < 3000; i++) {
-            long[] oldKey = randomKey(r, dim, range);
-            long[] newKey = r.nextInt(10) == 0 ? oldKey.clone() : randomKey(r, dim, range);
-            if (r.nextInt(50) == 0) {
-                // occasionally move into a far away area to change the tree structure
-                newKey[r.nextInt(dim)] += (long) range << 20;
-            }
-            Integer oldValue = ref.get(asList(oldKey));
-            boolean moved = tree.relocate(oldKey, newKey, handler);
-            assertEquals(oldValue != null, moved);
-            if (moved) {
-                int keep = oldValue / 2;
-                int move = oldValue - keep;
-                if (Arrays.equals(oldKey, newKey)) {
-                    ref.put(asList(oldKey), keep + move);
-                } else {
-                    if (keep == 0) {
-                        ref.remove(asList(oldKey));
-                    } else {
-                        ref.put(asList(oldKey), keep);
-                    }
-                    ref.merge(asList(newKey), move, Integer::sum);
+    private static void runRelocate(IntFunction<PhTree<Integer>> factory, int... dims) {
+        for (int dim : dims) {
+            for (int range : new int[]{2, 10, 1000}) {
+                Random r = new Random(dim * 1000L + range);
+                PhTree<Integer> tree = factory.apply(dim);
+                Map<List<Long>, Integer> ref = new HashMap<>();
+                for (int i = 0; i < 300; i++) {
+                    long[] key = randomKey(r, dim, range);
+                    int value = 1 + r.nextInt(8);
+                    tree.put(key, value);
+                    ref.put(asList(key), value);
                 }
-            }
-            if (i % 100 == 0) {
-                checkTree(tree, ref);
+
+                SplitHandler handler = new SplitHandler();
+                for (int i = 0; i < 3000; i++) {
+                    long[] oldKey = randomKey(r, dim, range);
+                    long[] newKey = r.nextInt(10) == 0 ? oldKey.clone() : randomKey(r, dim, range);
+                    if (r.nextInt(50) == 0) {
+                        // move far away to change the tree structure
+                        newKey[r.nextInt(dim)] += (long) range << 20;
+                    }
+                    Integer oldValue = ref.get(asList(oldKey));
+                    assertEquals(oldValue != null, tree.relocate(oldKey, newKey, handler));
+                    if (oldValue != null && !Arrays.equals(oldKey, newKey)) {
+                        int keep = oldValue / 2;
+                        ref.compute(asList(oldKey), (k, v) -> keep == 0 ? null : keep);
+                        ref.merge(asList(newKey), oldValue - keep, Integer::sum);
+                    }
+                    if (i % 100 == 0) {
+                        check(tree, ref);
+                    }
+                }
+                check(tree, ref);
             }
         }
-        checkTree(tree, ref);
     }
 
     @Test
     public void testRelocatePhTree13() {
-        for (int dim = 1; dim <= 6; dim++) {
-            for (int range : new int[]{2, 10, 1000}) {
-                runRelocate(new PhTree13<>(dim), dim, range, dim * 1000L + range);
-            }
-        }
+        runRelocate(PhTree13::new, 1, 2, 3, 4, 5, 6);
+    }
+
+    @Test
+    public void testRelocatePhTree16() {
+        runRelocate(PhTree16::new, 1, 2, 3, 4, 5, 6, 8, 10);
     }
 
     @Test
     public void testRelocateDefaultImplementation() {
-        // PhTree.create() returns a tree without a fast relocate() for dim >= 8
-        for (int dim : new int[]{8, 10}) {
-            runRelocate(PhTree.create(dim), dim, 3, dim);
-        }
+        // PhTree16HD does not override relocate() and does not support compute()
+        runRelocate(PhTree16HD::new, 3, 10);
     }
 
     @Test
-    public void testRelocateEmptyTree() {
-        PhTree<Integer> tree = new PhTree13<>(2);
-        assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, new SplitHandler()));
-        assertEquals(0, tree.size());
-    }
-
-    @Test
-    public void testRelocateAbort() {
-        PhTree<Integer> tree = new PhTree13<>(2);
-        tree.put(new long[]{1, 2}, 5);
-        RelocateHandler<Integer> abort = new RelocateHandler<Integer>() {
+    public void testRelocateEmptyTreeAndAbort() {
+        SplitHandler abort = new SplitHandler() {
             @Override
             public boolean canMove(Integer oldEntry) {
                 return false;
             }
-
-            @Override
-            public Integer remainder(Integer oldEntry) {
-                throw new AssertionError();
-            }
-
-            @Override
-            public Integer merge(Integer newEntry) {
-                throw new AssertionError();
-            }
         };
-        assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, abort));
-        assertEquals(5, (int) tree.get(1, 2));
-        assertNull(tree.get(3, 4));
-        assertEquals(1, tree.size());
+        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(new PhTree13<>(2), new PhTree16<>(2))) {
+            assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, new SplitHandler()));
+            assertEquals(0, tree.size());
+
+            tree.put(new long[]{1, 2}, 5);
+            assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, abort));
+            assertEquals(5, (int) tree.get(1, 2));
+            assertNull(tree.get(3, 4));
+            assertEquals(1, tree.size());
+        }
     }
 
+    /** Grid points: a small range creates many keys with several values. */
     private static double[] randomPoint(Random r, int dim, int range) {
-        double[] p = new double[dim];
-        for (int d = 0; d < dim; d++) {
-            p[d] = r.nextInt(range) - range / 2.0;
-        }
-        return p;
-    }
-
-    private static int count(Iterable<?> it) {
-        int n = 0;
-        for (Object ignored : it) {
-            n++;
-        }
-        return n;
+        return r.ints(dim, 0, range).asDoubleStream().toArray();
     }
 
     @Test
     public void testMultiMapF2Update() {
         for (int dim : new int[]{1, 2, 3, 10}) {
             Random r = new Random(dim);
-            int range = 4;
             PhTreeMultiMapF2<Integer> idx = PhTreeMultiMapF2.create(dim);
-            Map<Integer, double[]> ref = new HashMap<>();
+            List<double[]> ref = new ArrayList<>();
             for (int id = 0; id < 200; id++) {
-                double[] p = randomPoint(r, dim, range);
-                idx.put(p, id);
-                ref.put(id, p);
+                ref.add(randomPoint(r, dim, 4));
+                idx.put(ref.get(id), id);
             }
 
             for (int i = 0; i < 2000; i++) {
                 int id = r.nextInt(ref.size());
                 double[] oldP = ref.get(id);
-                double[] newP = r.nextInt(10) == 0 ? oldP.clone() : randomPoint(r, dim, range);
-                // the value is not stored at a different point
-                double[] wrongP = randomPoint(r, dim, range);
-                if (!Arrays.equals(wrongP, oldP)) {
-                    assertFalse(idx.update(wrongP, id, newP));
-                }
+                double[] newP = r.nextInt(10) == 0 ? oldP.clone() : randomPoint(r, dim, 4);
+                assertFalse(idx.update(oldP, -1, newP));
                 assertTrue(idx.update(oldP, id, newP));
-                ref.put(id, newP);
+                ref.set(id, newP);
                 assertTrue(idx.contains(newP, id));
-                if (!Arrays.equals(oldP, newP)) {
-                    assertFalse(idx.contains(oldP, id));
-                }
+                assertEquals(Arrays.equals(oldP, newP), idx.contains(oldP, id));
                 assertEquals(ref.size(), idx.size());
             }
 
-            // every point holds exactly the expected values
-            Map<List<Double>, Integer> counts = new HashMap<>();
-            for (double[] p : ref.values()) {
-                List<Double> key = new ArrayList<>();
-                for (double d : p) {
-                    key.add(d);
-                }
-                counts.merge(key, 1, Integer::sum);
+            // Each point holds exactly the expected values, without duplicates.
+            Map<List<Double>, List<Integer>> expected = new HashMap<>();
+            for (int id = 0; id < ref.size(); id++) {
+                List<Double> p = Arrays.stream(ref.get(id)).boxed().collect(Collectors.toList());
+                expected.computeIfAbsent(p, k -> new ArrayList<>()).add(id);
             }
-            for (Map.Entry<Integer, double[]> e : ref.entrySet()) {
-                assertTrue(idx.contains(e.getValue(), e.getKey()));
-            }
-            for (Map.Entry<List<Double>, Integer> e : counts.entrySet()) {
-                double[] p = e.getKey().stream().mapToDouble(Double::doubleValue).toArray();
-                assertEquals((int) e.getValue(), count(idx.get(p)));
-            }
-            assertEquals(counts.size(), idx.getInternalTree().size());
+            expected.forEach((p, ids) -> {
+                List<Integer> actual = new ArrayList<>();
+                idx.get(p.stream().mapToDouble(Double::doubleValue).toArray()).forEach(actual::add);
+                Collections.sort(actual);
+                assertEquals(ids, actual);
+            });
+            assertEquals(expected.size(), idx.getInternalTree().size());
         }
     }
 
@@ -239,38 +189,28 @@ public class TestRelocate {
     public void testMultiMapSF2Update() {
         for (int dim : new int[]{1, 2, 3}) {
             Random r = new Random(dim);
-            int range = 3;
             PhTreeMultiMapSF2<Integer> idx = PhTreeMultiMapSF2.create(dim);
-            Map<Integer, double[][]> ref = new HashMap<>();
+            List<double[][]> ref = new ArrayList<>();
             for (int id = 0; id < 200; id++) {
-                double[] lo = randomPoint(r, dim, range);
-                double[] up = lo.clone();
-                for (int d = 0; d < dim; d++) {
-                    up[d] += r.nextInt(2);
-                }
-                idx.put(lo, up, id);
-                ref.put(id, new double[][]{lo, up});
+                double[] lo = randomPoint(r, dim, 3);
+                ref.add(new double[][]{lo, Arrays.stream(lo).map(d -> d + r.nextInt(2)).toArray()});
+                idx.put(ref.get(id)[0], ref.get(id)[1], id);
             }
 
             for (int i = 0; i < 2000; i++) {
                 int id = r.nextInt(ref.size());
-                double[][] oldBox = ref.get(id);
-                double[] lo = randomPoint(r, dim, range);
-                double[] up = lo.clone();
-                for (int d = 0; d < dim; d++) {
-                    up[d] += r.nextInt(2);
-                }
-                assertTrue(idx.update(oldBox[0], oldBox[1], id, lo, up));
-                assertFalse(idx.update(oldBox[0], oldBox[1], -1, lo, up));
-                ref.put(id, new double[][]{lo, up});
-                assertTrue(idx.contains(lo, up, id));
-                if (!Arrays.equals(oldBox[0], lo) || !Arrays.equals(oldBox[1], up)) {
-                    assertFalse(idx.contains(oldBox[0], oldBox[1], id));
-                }
+                double[][] oldB = ref.get(id);
+                double[] lo = randomPoint(r, dim, 3);
+                double[][] newB = {lo, Arrays.stream(lo).map(d -> d + r.nextInt(2)).toArray()};
+                assertFalse(idx.update(oldB[0], oldB[1], -1, newB[0], newB[1]));
+                assertTrue(idx.update(oldB[0], oldB[1], id, newB[0], newB[1]));
+                ref.set(id, newB);
+                assertTrue(idx.contains(newB[0], newB[1], id));
+                assertEquals(Arrays.deepEquals(oldB, newB), idx.contains(oldB[0], oldB[1], id));
                 assertEquals(ref.size(), idx.size());
             }
-            for (Map.Entry<Integer, double[][]> e : ref.entrySet()) {
-                assertTrue(idx.contains(e.getValue()[0], e.getValue()[1], e.getKey()));
+            for (int id = 0; id < ref.size(); id++) {
+                assertTrue(idx.contains(ref.get(id)[0], ref.get(id)[1], id));
             }
         }
     }

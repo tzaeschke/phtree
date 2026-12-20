@@ -321,81 +321,84 @@ public class PhTree13<T> implements PhTree<T> {
 		return (T) value;
 	}
 
-	@SuppressWarnings("unchecked")
+	/** Reused by relocate() to avoid allocating it per call. Like the tree, this is not thread-safe. */
+	private final Node[] relocateStack = new Node[64];
+
 	@Override
 	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
-		if (getRoot() == null) {
-			return false;
-		}
-		if (Arrays.equals(oldKey, newKey)) {
-			return PhTree.super.relocate(oldKey, newKey, handler);
-		}
-
-		// Find the old entry and remember the path to it.
-		Node[] stack = new Node[64];
-		int stackSize = 0;
-		Object o = getRoot();
-		while (o instanceof Node) {
-			Node currentNode = (Node) o;
-			stack[stackSize++] = currentNode;
-			o = currentNode.doIfMatching(oldKey, true, null, null, null, this);
-		}
-		if (o == null) {
-			return false;
-		}
-		T oldEntry = PhTreeHelper.unmaskNull(o);
-		if (!handler.canMove(oldEntry)) {
-			return false;
-		}
-		T remainder = handler.remainder(oldEntry);
-
-		Node leaf = stack[stackSize - 1];
-		Node leafParent = stackSize > 1 ? stack[stackSize - 2] : null;
-		int insertRequired;
-		if (remainder == null) {
-			// Remove the old entry. If the new key fits into the same slot, the key is
-			// rewritten in place, otherwise we get the bit position where the keys differ.
-			int[] insertRequiredHolder = new int[]{NO_INSERT_REQUIRED};
-			leaf.doIfMatching(oldKey, false, leafParent, newKey, insertRequiredHolder, this);
-			if (insertRequiredHolder[0] == NO_INSERT_REQUIRED) {
-				// Key rewritten in place. The slot belonged to the old key, so the new key
-				// had no entry yet.
-				T newEntry = handler.merge(null);
-				leaf.doCompute(newKey, false, leafParent, this, (k, v) -> newEntry);
-				return true;
+		Node[] stack = relocateStack;
+		int depth = 0;
+		try {
+			// Find the old entry and remember the path to it.
+			Object o = getRoot();
+			while (o instanceof Node) {
+				Node currentNode = (Node) o;
+				stack[depth++] = currentNode;
+				o = currentNode.doIfMatching(oldKey, true, null, null, null, this);
 			}
-			insertRequired = insertRequiredHolder[0];
-			// The lowest node may have been merged into its parent, except if it is the root.
-			if (leaf.getEntryCount() == 0 && stackSize > 1) {
-				stackSize--;
+			if (o == null) {
+				return false;
 			}
-		} else {
-			// Keep the remainder at the old key.
-			leaf.doCompute(oldKey, false, leafParent, this, (k, v) -> remainder);
-			long diff = 0;
-			for (int i = 0; i < oldKey.length; i++) {
-				diff |= oldKey[i] ^ newKey[i];
+			T oldEntry = PhTreeHelper.unmaskNull(o);
+			if (!handler.canMove(oldEntry)) {
+				return false;
 			}
-			insertRequired = Long.SIZE - Long.numberOfLeadingZeros(diff);
-		}
+			T remainder = handler.remainder(oldEntry);
 
-		// Insert from the lowest node that contains both keys. This avoids a second
-		// traversal from the root and extracting and checking infixes.
-		while (stackSize > 0) {
-			Node node = stack[--stackSize];
-			if (node.getPostLen() + 1 >= insertRequired) {
-				Node parent = stackSize > 0 ? stack[stackSize - 1] : null;
-				o = node;
-				while (o instanceof Node) {
-					Node currentNode = (Node) o;
-					o = currentNode.doCompute(newKey, true, parent, this, (k, v) -> handler.merge((T) v));
-					parent = currentNode;
+			Node leaf = stack[depth - 1];
+			Node leafParent = depth > 1 ? stack[depth - 2] : null;
+			int diffBits = Long.SIZE - Long.numberOfLeadingZeros(xorAll(oldKey, newKey));
+			int stackSize = depth;
+			if (diffBits == 0 || remainder != null) {
+				// Same key: store the merged entry. Otherwise keep the remainder at the old key.
+				T stay = diffBits == 0 ? handler.merge(remainder) : remainder;
+				leaf.<T>doCompute(oldKey, false, leafParent, this, (k, v) -> stay);
+				if (diffBits == 0) {
+					return true;
 				}
+			} else if (diffBits <= leaf.getPostLen()) {
+				// The new key falls into the slot of the old key: rewrite the key in place.
+				leaf.doIfMatching(oldKey, false, leafParent, newKey, null, this);
+				T merged = handler.merge(null);
+				leaf.<T>doCompute(newKey, false, leafParent, this, (k, v) -> merged);
 				return true;
+			} else {
+				leaf.doIfMatching(oldKey, false, leafParent, null, null, this);
+				// The lowest node may have been merged into its parent, except if it is the root.
+				if (leaf.getEntryCount() == 0 && stackSize > 1) {
+					stackSize--;
+				}
 			}
+
+			// Insert from the lowest node that contains both keys. This avoids a second traversal
+			// from the root. The root always qualifies because it covers all 64 bits.
+			int i = stackSize - 1;
+			while (stack[i].getPostLen() + 1 < diffBits) {
+				i--;
+			}
+			BiFunction<long[], T, T> mergeFn = (k, v) -> handler.merge(v);
+			Node parent = i > 0 ? stack[i - 1] : null;
+			o = stack[i];
+			while (o instanceof Node) {
+				Node currentNode = (Node) o;
+				o = currentNode.doCompute(newKey, true, parent, this, mergeFn);
+				parent = currentNode;
+			}
+			return true;
+		} finally {
+			// Do not keep nodes reachable.
+			Arrays.fill(stack, 0, depth, null);
 		}
-		throw new IllegalStateException("No node found for inserting relocated entry");
 	}
+
+	private static long xorAll(long[] key1, long[] key2) {
+		long diff = 0;
+		for (int i = 0; i < key1.length; i++) {
+			diff |= key1[i] ^ key2[i];
+		}
+		return diff;
+	}
+
 
 	// Overrides of new  Java 8 methods
 

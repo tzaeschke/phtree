@@ -5,7 +5,9 @@
 TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
  -> Should avoid a lot of conversion.
 
-- Implemented proper "move" functions for MM
+- Added `PhTree.relocate()` to move all or part of an entry to another key with a single traversal
+  (fast path in PH-Tree v13 and v16). `PhTreeMultiMapF2.update()` and `PhTreeMultiMapSF2.update()`
+  now use it. [#46](https://github.com/tzaeschke/phtree/issues/46)
 - Added `PhTreeMultiMapSolidF2`, a multimap for solids(boxes). 
   It is called `F2` because it is analogous to `PhTreeMultimapF2` 
   [#45](https://github.com/tzaeschke/phtree/pull/45)

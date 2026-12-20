@@ -187,72 +187,65 @@ public interface PhTree<T> {
 	T update(long[] oldKey, long[] newKey);
 
 	/**
-	 * Callbacks for {@link #relocate(long[], long[], RelocateHandler)}. They decide which part
-	 * of the entry at the old key is moved and how it is combined with the entry at the new key.
-	 * This allows, for example, multimaps to move a single value out of a collection.
+	 * Callbacks for {@link #relocate(long[], long[], RelocateHandler)}. They decide which part of
+	 * the entry at the old key moves and how it combines with the entry at the new key, for example
+	 * to move a single value out of a multimap's collection. If {@link #canMove(Object)} returns
+	 * {@code true}, {@link #remainder(Object)} and then {@link #merge(Object)} are each called once.
 	 *
 	 * @param <T> value type of the tree
 	 */
 	interface RelocateHandler<T> {
 		/**
-		 * @param oldEntry the entry currently stored at the old key
-		 * @return {@code false} to abort the relocation without changing the tree.
+		 * @param oldEntry the entry at the old key
+		 * @return {@code false} to abort without changing the tree
 		 */
 		default boolean canMove(T oldEntry) {
 			return true;
 		}
 
 		/**
-		 * @param oldEntry the entry currently stored at the old key
-		 * @return the entry that should remain at the old key, or {@code null} if the old key
-		 * should be removed.
+		 * @param oldEntry the entry at the old key
+		 * @return the entry that stays at the old key, or {@code null} to remove the old key
 		 */
 		T remainder(T oldEntry);
 
 		/**
-		 * @param newEntry the entry currently stored at the new key, or {@code null} if there is none
-		 * @return the entry to store at the new key. Must not be {@code null}.
+		 * @param newEntry the entry at the new key, or {@code null} if there is none
+		 * @return the entry to store at the new key, never {@code null}
 		 */
 		T merge(T newEntry);
 	}
 
 	/**
-	 * Move (part of) an entry from one key to another. The handler is called first with the
-	 * entry at the old key ({@link RelocateHandler#canMove(Object)} and
-	 * {@link RelocateHandler#remainder(Object)}) and then with the entry at the new key
-	 * ({@link RelocateHandler#merge(Object)}).
-	 * <p>
-	 * Implementations may override this with a faster version that avoids two full tree traversals.
+	 * Move all or part of an entry to another key, as decided by the handler.
+	 * Implementations may override this to avoid traversing the tree twice.
+	 * The handler must not modify this tree. The tree may keep a reference to {@code newKey},
+	 * so do not change that array afterwards.
 	 *
 	 * @param oldKey the old key
 	 * @param newKey the new key
-	 * @param handler callbacks that split the old entry and merge into the new entry
-	 * @return {@code true} if the relocation happened, {@code false} if the old key does not exist
-	 * or the handler aborted.
+	 * @param handler decides what moves and how it merges with an entry at the new key
+	 * @return {@code true} if something moved, {@code false} if the old key does not exist or the
+	 * handler aborted
 	 */
 	default boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
-		boolean[] moved = {false};
+		// Uses only basic operations because not all versions support compute().
+		T oldEntry = get(oldKey);
+		if ((oldEntry == null && !contains(oldKey)) || !handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
 		if (Arrays.equals(oldKey, newKey)) {
-			computeIfPresent(oldKey, (k, e) -> {
-				if (!handler.canMove(e)) {
-					return e;
-				}
-				moved[0] = true;
-				return handler.merge(handler.remainder(e));
-			});
-			return moved[0];
+			put(oldKey, handler.merge(remainder));
+			return true;
 		}
-		computeIfPresent(oldKey, (k, e) -> {
-			if (!handler.canMove(e)) {
-				return e;
-			}
-			moved[0] = true;
-			return handler.remainder(e);
-		});
-		if (moved[0]) {
-			compute(newKey, (k, e) -> handler.merge(e));
+		if (remainder == null) {
+			remove(oldKey);
+		} else {
+			put(oldKey, remainder);
 		}
-		return moved[0];
+		put(newKey, handler.merge(get(newKey)));
+		return true;
 	}
 
 	/**

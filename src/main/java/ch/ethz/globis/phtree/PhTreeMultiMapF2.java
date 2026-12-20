@@ -55,6 +55,7 @@ public class PhTreeMultiMapF2<T> {
     private final PhTree<Object> pht;
     private final PreProcessorPointF pre;
     private final ObjectPool<ArrayList<T>> pool = ObjectPool.create(10, () -> new ArrayList<>(DEFAULT_SIZE));
+    private final MultiMapRelocateHandler<T> relocateHandler = new MultiMapRelocateHandler<>(pool);
     private int size = 0;
 
     protected PhTreeMultiMapF2(int dim, PreProcessorPointF pre) {
@@ -312,51 +313,7 @@ public class PhTreeMultiMapF2<T> {
      * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
      */
     public boolean update(double[] oldKey, T value, double[] newKey) {
-        return pht.relocate(pre(oldKey), pre(newKey), relocateHandler(value));
-    }
-
-    private PhTree.RelocateHandler<Object> relocateHandler(T value) {
-        return new PhTree.RelocateHandler<Object>() {
-            @Override
-            public boolean canMove(Object entry) {
-                if (entry instanceof ArrayList) {
-                    return asList(entry).contains(value);
-                }
-                return Objects.equals(value, entry);
-            }
-
-            @Override
-            public Object remainder(Object entry) {
-                if (entry instanceof ArrayList) {
-                    ArrayList<T> list = asList(entry);
-                    list.remove(value);
-                    if (list.size() == 1) {
-                        T v = list.get(0);
-                        list.clear();
-                        pool.offer(list);
-                        return v;
-                    }
-                    return list;
-                }
-                return null;
-            }
-
-            @Override
-            public Object merge(Object entry) {
-                if (entry == null) {
-                    return value;
-                }
-                ArrayList<T> list;
-                if (entry instanceof ArrayList) {
-                    list = asList(entry);
-                } else {
-                    list = newList();
-                    list.add(asT(entry));
-                }
-                list.add(value);
-                return list;
-            }
-        };
+        return relocateHandler.relocate(pht, pre(oldKey), pre(newKey), value);
     }
 
     /**
