@@ -107,7 +107,6 @@ public class PhTree16HD<T> implements PhTree<T> {
 	
 	static final int DEPTH_64 = 64;
 	
-	private static final int NO_INSERT_REQUIRED = Integer.MAX_VALUE;
 
 	private final int maxLeafN;// = 100;//10;//340;
 	/** Max number of keys in inner page (there can be max+1 page-refs) */
@@ -125,7 +124,6 @@ public class PhTree16HD<T> implements PhTree<T> {
 	}
 
     private final ObjectPool<Node> nodePool;
-    private final ObjectPool<UpdateInfo> uiPool;
     private final LongArrayPool bitPool;
     private final BSTPool bstPool;
 
@@ -133,8 +131,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 		dims = dim;
 		this.relocateHcBuf = BitsHD.newArray(dim);
         this.nodePool = ObjectPool.create(Node::new);
-        this.uiPool = ObjectPool.create(UpdateInfo::new);
-        this.bitPool = LongArrayPool.create();
+            this.bitPool = LongArrayPool.create();
         this.bstPool = BSTPool.create();
 		debugCheck();
 
@@ -265,7 +262,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this, hcBuf);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this, hcBuf);
 		}
 		return o != null;
 	}
@@ -278,7 +275,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this, hcBuf);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this, hcBuf);
 		}
 		return o == PhTreeHelper.NULL ? null : (T) o;
 	}
@@ -297,26 +294,12 @@ public class PhTree16HD<T> implements PhTree<T> {
 		Node parentNode = null;
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, false, parentNode, null, this, hcBuf);
+			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this, hcBuf);
 			parentNode = currentNode;
 		}
 		return (T) o;
 	}
 
-	public static class UpdateInfo {
-		long[] newKey;
-		int insertRequired = NO_INSERT_REQUIRED;
-		UpdateInfo init(long[] newKey) {
-			this.newKey = newKey;
-			this.insertRequired = NO_INSERT_REQUIRED;
-			return this;
-		}
-		/** @return true if the entry was removed and has to be re-inserted with the new key */
-		boolean isInsertRequired() {
-			return insertRequired != NO_INSERT_REQUIRED;
-		}
-	}
-	
 	@SuppressWarnings("unchecked")
 	@Override
 	public T update(long[] oldKey, long[] newKey) {
@@ -325,19 +308,25 @@ public class PhTree16HD<T> implements PhTree<T> {
 		// the path that contains both keys. This avoids a second traversal from the root.
 		int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
 		Node leaf = null, leafParent = null, insertNode = null;
-		final UpdateInfo ui = uiPool.get().init(newKey);
+		int leafPostLen = 0;
 		Object o = getRoot();
 		while (o instanceof Node) {
 			leafParent = leaf;
 			leaf = (Node) o;
-			if (leaf.getPostLen() + 1 >= diffBits) {
+			leafPostLen = leaf.getPostLen();
+			if (leafPostLen + 1 >= diffBits) {
 				insertNode = leaf;
 			}
-			o = leaf.doIfMatching(oldKey, false, leafParent, ui, this, hcBuf);
+			o = leaf.doIfMatching(oldKey, false, leafParent, newKey, diffBits, this, hcBuf);
+		}
+		if (o == null) {
+			return null;
 		}
 		Object value = o == PhTreeHelper.NULL ? null : o;
 
-		if (ui.isInsertRequired()) {
+		// The key was rewritten in place if the new key falls into the same slot of the leaf.
+		// Otherwise the entry was removed and has to be re-inserted.
+		if (diffBits > leafPostLen) {
 			// The leaf may have been merged into its parent, except if it is the root.
 			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
 				insertNode = leafParent;
@@ -346,9 +335,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 			while (o instanceof Node) {
 				o = ((Node) o).doInsertIfMatching(newKey, value, this, hcBuf);
 			}
-			ui.insertRequired = NO_INSERT_REQUIRED;
 		}
-		uiPool.offer(ui);
 		return (T) value;
 	}
 
@@ -395,7 +382,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 			entry.set(entry.getKey(), newKey, Objects.requireNonNull(handler.merge(null)));
 			return true;
 		} else {
-			leaf.doIfMatching(oldKey, false, leafParent, null, this, hcBuf);
+			leaf.doIfMatching(oldKey, false, leafParent, null, 0, this, hcBuf);
 			// The leaf may have been merged into its parent, except if it is the root.
 			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
 				insertNode = leafParent;
