@@ -356,83 +356,73 @@ public class PhTree16HD<T> implements PhTree<T> {
 		return (T) value;
 	}
 
-	/** Reused by relocate() to avoid allocating them per call. Like the tree, these are not thread-safe. */
-	private final Node[] relocateStack = new Node[64];
+	/** Reused by relocate() to avoid allocating it per call. Like the tree, this is not thread-safe. */
 	private final long[] relocateHcBuf;
 
 	@Override
 	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
 		long[] hcBuf = relocateHcBuf;
-		Node[] stack = relocateStack;
-		int depth = 0;
-		try {
-			// Find the old entry and remember the path to it.
-			Object o = getRoot();
-			BSTEntry entry = null;
-			while (o instanceof Node) {
-				Node currentNode = (Node) o;
-				stack[depth++] = currentNode;
-				posInArrayHD(oldKey, currentNode.getPostLen(), hcBuf);
-				entry = currentNode.getEntry(hcBuf, oldKey);
-				o = entry == null ? null : entry.getValue();
+		int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
+		// Find the old entry. Remember the leaf, its parent, and the lowest node that contains both
+		// keys: the new key is searched from there, which avoids a second traversal from the root.
+		// The root always qualifies because it covers all 64 bits.
+		Node leaf = null, leafParent = null, insertNode = null;
+		BSTEntry entry = null;
+		Object o = getRoot();
+		while (o instanceof Node) {
+			leafParent = leaf;
+			leaf = (Node) o;
+			if (leaf.getPostLen() + 1 >= diffBits) {
+				insertNode = leaf;
 			}
-			if (o == null) {
-				return false;
-			}
-			T oldEntry = unmaskNull(o);
-			if (!handler.canMove(oldEntry)) {
-				return false;
-			}
-			T remainder = handler.remainder(oldEntry);
+			posInArrayHD(oldKey, leaf.getPostLen(), hcBuf);
+			entry = leaf.getEntry(hcBuf, oldKey);
+			o = entry == null ? null : entry.getValue();
+		}
+		if (o == null) {
+			return false;
+		}
+		T oldEntry = unmaskNull(o);
+		if (!handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
 
-			Node leaf = stack[depth - 1];
-			int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
-			int stackSize = depth;
-			if (diffBits == 0 || remainder != null) {
-				// Same key: store the merged entry. Otherwise keep the remainder at the old key.
-				entry.setValue(maskNull(diffBits == 0 ? handler.merge(remainder) : remainder));
-				if (diffBits == 0) {
-					return true;
-				}
-			} else if (diffBits <= leaf.getPostLen()) {
-				// The new key falls into the slot of the old key: rewrite the key in place.
-				entry.set(entry.getKey(), newKey, maskNull(handler.merge(null)));
+		if (diffBits == 0 || remainder != null) {
+			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
+			entry.setValue(maskNull(diffBits == 0 ? handler.merge(remainder) : remainder));
+			if (diffBits == 0) {
 				return true;
-			} else {
-				leaf.doIfMatching(oldKey, false, depth > 1 ? stack[depth - 2] : null, null, this, hcBuf);
-				// The lowest node may have been merged into its parent, except if it is the root.
-				if (leaf.getEntryCount() == 0 && stackSize > 1) {
-					stackSize--;
-				}
 			}
+		} else if (diffBits <= leaf.getPostLen()) {
+			// The new key falls into the slot of the old key: rewrite the key in place.
+			entry.set(entry.getKey(), newKey, maskNull(handler.merge(null)));
+			return true;
+		} else {
+			leaf.doIfMatching(oldKey, false, leafParent, null, this, hcBuf);
+			// The leaf may have been merged into its parent, except if it is the root.
+			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
+				insertNode = leafParent;
+			}
+		}
 
-			// Search the new key from the lowest node that contains both keys. This avoids a second
-			// traversal from the root. The root always qualifies because it covers all 64 bits.
-			int i = stackSize - 1;
-			while (stack[i].getPostLen() + 1 < diffBits) {
-				i--;
+		Node currentNode = insertNode;
+		while (true) {
+			posInArrayHD(newKey, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, newKey);
+			if (e == null) {
+				// Not found: insert here. This also splits a conflicting entry if necessary.
+				// The node keeps the hc-position array, so it must not be the reused buffer.
+				currentNode.doInsertIfMatching(newKey, maskNull(handler.merge(null)), this,
+						BitsHD.newArray(dims));
+				return true;
 			}
-			Node currentNode = stack[i];
-			while (true) {
-				posInArrayHD(newKey, currentNode.getPostLen(), hcBuf);
-				BSTEntry e = currentNode.getEntry(hcBuf, newKey);
-				if (e == null) {
-					// Not found: insert here. This also splits a conflicting entry if necessary.
-					// The node keeps the hc-position array, so it must not be the reused buffer.
-					currentNode.doInsertIfMatching(newKey, maskNull(handler.merge(null)), this,
-							BitsHD.newArray(dims));
-					return true;
-				}
-				Object v = e.getValue();
-				if (!(v instanceof Node)) {
-					e.setValue(maskNull(handler.merge(unmaskNull(v))));
-					return true;
-				}
-				currentNode = (Node) v;
+			Object v = e.getValue();
+			if (!(v instanceof Node)) {
+				e.setValue(maskNull(handler.merge(unmaskNull(v))));
+				return true;
 			}
-		} finally {
-			// Do not keep nodes reachable.
-			Arrays.fill(stack, 0, depth, null);
+			currentNode = (Node) v;
 		}
 	}
 

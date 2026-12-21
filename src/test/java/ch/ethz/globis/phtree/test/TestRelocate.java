@@ -148,6 +148,34 @@ public class TestRelocate {
     }
 
     @Test
+    public void testRelocateWithinLeafThatGetsMerged() {
+        // A and B form a leaf node below the root (postLen 2, they differ in bit 2). C lies in another
+        // slot of that leaf. Moving A to C removes A, so the leaf is merged into the root; C must then
+        // be inserted from the root, not from the discarded leaf. F keeps the root from being the leaf.
+        long[] a = {4, 0};
+        long[] b = {0, 0};
+        long[] c = {0, 4};
+        long[] f = {-1, -1};
+        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(
+                new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
+            String msg = tree.getClass().getSimpleName();
+            tree.put(a, 1);
+            tree.put(b, 5);
+            tree.put(f, 7);
+
+            // SplitHandler moves all of a value of 1.
+            assertTrue(msg, tree.relocate(a, c, new SplitHandler()));
+
+            assertFalse(msg, tree.contains(a));
+            assertEquals(msg, 1, (int) tree.get(c));
+            assertEquals(msg, 5, (int) tree.get(b));
+            assertEquals(msg, 7, (int) tree.get(f));
+            assertEquals(msg, 3, tree.size());
+            assertEquals(msg, 2, tree.getStats().getNodeCount());
+        }
+    }
+
+    @Test
     public void testRelocateNullValues() {
         // Stored null values must count as existing entries, and as "no entry" for merge().
         RelocateHandler<Integer> handler = new RelocateHandler<Integer>() {

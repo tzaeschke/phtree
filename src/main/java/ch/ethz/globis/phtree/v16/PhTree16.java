@@ -26,7 +26,6 @@ import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
 import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;
@@ -344,73 +343,64 @@ public class PhTree16<T> implements PhTree<T> {
 		return (T) value;
 	}
 
-	/** Reused by relocate() to avoid allocating it per call. Like the tree, this is not thread-safe. */
-	private final Node[] relocateStack = new Node[64];
-
 	@Override
 	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
-		Node[] stack = relocateStack;
-		int depth = 0;
-		try {
-			// Find the old entry and remember the path to it.
-			Object o = getRoot();
-			BSTEntry entry = null;
-			while (o instanceof Node) {
-				Node currentNode = (Node) o;
-				stack[depth++] = currentNode;
-				entry = currentNode.getEntry(posInArray(oldKey, currentNode.getPostLen()), oldKey);
-				o = entry == null ? null : entry.getValue();
+		int diffBits = Node.calcConflictingBits(oldKey, newKey);
+		// Find the old entry. Remember the last two nodes on the path, and the lowest node that
+		// contains both keys (with its parent): the new key is inserted from there, which avoids a
+		// second traversal from the root. The root always qualifies because it covers all 64 bits.
+		Node leaf = null, leafParent = null, grandParent = null, insertNode = null, insertParent = null;
+		BSTEntry entry = null;
+		Object o = getRoot();
+		while (o instanceof Node) {
+			grandParent = leafParent;
+			leafParent = leaf;
+			leaf = (Node) o;
+			if (leaf.getPostLen() + 1 >= diffBits) {
+				insertNode = leaf;
+				insertParent = leafParent;
 			}
-			if (o == null) {
-				return false;
-			}
-			T oldEntry = unmaskNull(o);
-			if (!handler.canMove(oldEntry)) {
-				return false;
-			}
-			T remainder = handler.remainder(oldEntry);
-
-			Node leaf = stack[depth - 1];
-			int diffBits = Node.calcConflictingBits(oldKey, newKey);
-			int stackSize = depth;
-			if (diffBits == 0 || remainder != null) {
-				// Same key: store the merged entry. Otherwise keep the remainder at the old key.
-				entry.setValue(diffBits == 0 ? handler.merge(remainder) : remainder);
-				if (diffBits == 0) {
-					return true;
-				}
-			} else if (diffBits <= leaf.getPostLen()) {
-				// The new key falls into the slot of the old key: rewrite the key in place.
-				entry.set(entry.getKey(), newKey, handler.merge(null));
-				return true;
-			} else {
-				leaf.doIfMatching(oldKey, false, depth > 1 ? stack[depth - 2] : null, null, this);
-				// The lowest node may have been merged into its parent, except if it is the root.
-				if (leaf.getEntryCount() == 0 && stackSize > 1) {
-					stackSize--;
-				}
-			}
-
-			// Insert from the lowest node that contains both keys. This avoids a second traversal
-			// from the root. The root always qualifies because it covers all 64 bits.
-			int i = stackSize - 1;
-			while (stack[i].getPostLen() + 1 < diffBits) {
-				i--;
-			}
-			BiFunction<long[], T, T> mergeFn = (k, v) -> handler.merge(v);
-			Node parent = i > 0 ? stack[i - 1] : null;
-			o = stack[i];
-			while (o instanceof Node) {
-				Node currentNode = (Node) o;
-				o = currentNode.computeEntry(posInArray(newKey, currentNode.getPostLen()), newKey, parent, this,
-						true, mergeFn);
-				parent = currentNode;
-			}
-			return true;
-		} finally {
-			// Do not keep nodes reachable.
-			Arrays.fill(stack, 0, depth, null);
+			entry = leaf.getEntry(posInArray(oldKey, leaf.getPostLen()), oldKey);
+			o = entry == null ? null : entry.getValue();
 		}
+		if (o == null) {
+			return false;
+		}
+		T oldEntry = unmaskNull(o);
+		if (!handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
+
+		if (diffBits == 0 || remainder != null) {
+			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
+			entry.setValue(diffBits == 0 ? handler.merge(remainder) : remainder);
+			if (diffBits == 0) {
+				return true;
+			}
+		} else if (diffBits <= leaf.getPostLen()) {
+			// The new key falls into the slot of the old key: rewrite the key in place.
+			entry.set(entry.getKey(), newKey, handler.merge(null));
+			return true;
+		} else {
+			leaf.doIfMatching(oldKey, false, leafParent, null, this);
+			// The leaf may have been merged into its parent, except if it is the root.
+			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
+				insertNode = leafParent;
+				insertParent = grandParent;
+			}
+		}
+
+		BiFunction<long[], T, T> mergeFn = (k, v) -> handler.merge(v);
+		Node parent = insertParent;
+		o = insertNode;
+		while (o instanceof Node) {
+			Node currentNode = (Node) o;
+			o = currentNode.computeEntry(posInArray(newKey, currentNode.getPostLen()), newKey, parent, this,
+					true, mergeFn);
+			parent = currentNode;
+		}
+		return true;
 	}
 
 
