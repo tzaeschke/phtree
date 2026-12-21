@@ -40,7 +40,6 @@ import ch.ethz.globis.phtree.util.unsynced.ObjectArrayPool;
 import ch.ethz.globis.phtree.util.unsynced.ObjectPool;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.*;
-import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
 
 /**
  * n-dimensional index (quad-/oct-/n-tree).

@@ -12,8 +12,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.Test;
 import org.zoodb.index.critbit.BitTools;
@@ -21,6 +25,9 @@ import org.zoodb.index.critbit.BitTools;
 import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.test.util.TestSuper;
 import ch.ethz.globis.phtree.test.util.TestUtil;
+import ch.ethz.globis.phtree.v13.PhTree13;
+import ch.ethz.globis.phtree.v16.PhTree16;
+import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 
 public class TestIndexUpdate extends TestSuper {
 
@@ -256,5 +263,75 @@ public class TestIndexUpdate extends TestSuper {
         phTree.update(key2a, key2b);
         assertEquals(5, (int)phTree.get(key2b));
         assertNull(phTree.get(key2a));
+    }
+
+    @Test
+    public void testUpdateInPlaceKeepsSize() {
+        // a and a2 differ only in a low bit, so update() rewrites the key in place.
+        for (PhTree<String> t : Arrays.<PhTree<String>>asList(
+                new PhTree13<>(10), new PhTree16<>(10), new PhTree16HD<>(10))) {
+            long[] a = new long[10];
+            long[] b = new long[10];
+            b[0] = 1000;
+            t.put(a, "a");
+            t.put(b, "b");
+            long[] a2 = a.clone();
+            a2[0] = 1;
+            assertEquals("a", t.update(a, a2));
+            assertEquals(t.getClass().getSimpleName(), 2, t.size());
+            assertEquals("a", t.get(a2));
+            assertFalse(t.contains(a));
+        }
+    }
+
+    @Test
+    public void testUpdateKeepsSize() {
+        // Small moves are mostly rewritten in place, large moves are removed and re-inserted.
+        for (int dim : new int[]{2, 3, 10}) {
+            for (PhTree<Integer> t : Arrays.<PhTree<Integer>>asList(
+                    new PhTree13<>(dim), new PhTree16<>(dim), new PhTree16HD<>(dim))) {
+                String msg = t.getClass().getSimpleName() + " dim=" + dim;
+                Random r = new Random(dim);
+                List<long[]> keys = new ArrayList<>();
+                Set<List<Long>> ref = new HashSet<>();
+                while (keys.size() < 1000) {
+                    long[] k = r.longs(dim, 0, 1000).toArray();
+                    if (ref.add(asList(k))) {
+                        t.put(k, keys.size());
+                        keys.add(k);
+                    }
+                }
+                for (int i = 0; i < 10_000; i++) {
+                    int id = r.nextInt(keys.size());
+                    long[] oldKey = keys.get(id);
+                    long[] newKey;
+                    if (r.nextBoolean()) {
+                        newKey = oldKey.clone();
+                        newKey[r.nextInt(dim)] += r.nextBoolean() ? 1 : -1;
+                    } else {
+                        newKey = r.longs(dim, 0, 1000).toArray();
+                    }
+                    if (ref.contains(asList(newKey))) {
+                        continue;
+                    }
+                    assertEquals(msg, id, (int) t.update(oldKey, newKey));
+                    ref.remove(asList(oldKey));
+                    ref.add(asList(newKey));
+                    keys.set(id, newKey);
+                    assertEquals(msg, ref.size(), t.size());
+                }
+                for (int id = 0; id < keys.size(); id++) {
+                    assertEquals(msg, id, (int) t.get(keys.get(id)));
+                }
+            }
+        }
+    }
+
+    private static List<Long> asList(long[] key) {
+        List<Long> list = new ArrayList<>(key.length);
+        for (long k : key) {
+            list.add(k);
+        }
+        return list;
     }
 }

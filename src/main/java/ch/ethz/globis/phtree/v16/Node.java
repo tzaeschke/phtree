@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -139,7 +139,10 @@ public class Node {
 			return e != null ? e.getValue() : null;
 		}
 		Object v = removeEntry(hcPos, keyToMatch, insertRequired, tree);
-		if (v != null && !(v instanceof Node)) {
+		// For update(), the entry is only removed if it has to be re-inserted. Otherwise its key
+		// was rewritten in place and the entry stays.
+		boolean removed = insertRequired == null || insertRequired.isInsertRequired();
+		if (removed && v != null && !(v instanceof Node)) {
 			//Found and removed entry.
 			tree.decreaseNrEntries();
 			if (getEntryCount() == 1) {
