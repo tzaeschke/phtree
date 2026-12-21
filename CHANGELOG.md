@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Existing tests use the wrong key length. TestMultiMapF2.testCRUD creates a 2-dimensional multimap and uses 3-dimensional keys, and TestMultiMapSolidF2.testCRUD makes the same mistake. The tree had silently accepted this. To keep those tests working, update() falls back to a new array when the key length doesn't match the tree. If you fix those two tests, the fallback can go.
+- Multimaps don't work on v16hd. Their put() calls compute(), which v16hd doesn't support, so a multimap with more than 60 dimensions (more than 30 for SF2) already fails on the first put(). That's why the multimap tests can't cover v16hd. This was already the case before this branch.
+
 TODO Fix array to large problem
 TODO Fix update() size() problem
 TODO add compute to 16HD -> Improve relocate()?
@@ -9,8 +12,8 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
  -> Should avoid a lot of conversion.
 
 - Added `PhTree.relocate()` to move all or part of an entry to another key with a single traversal
-  (fast path in PH-Tree v13, v16 and v16hd). `PhTreeMultiMapF2.update()` and `PhTreeMultiMapSF2.update()`
-  now use it. [#46](https://github.com/tzaeschke/phtree/issues/46)
+  (PH-Tree v13, v16 and v16hd). `PhTreeMultiMapF2.update()` and `PhTreeMultiMapSF2.update()` now use it. 
+  [#46](https://github.com/tzaeschke/phtree/issues/46)
 - Added `PhTreeMultiMapSF2`, a multimap for solids (boxes).
   It is called `SF2` because it is analogous to `PhTreeMultiMapF2`.
   [#45](https://github.com/tzaeschke/phtree/pull/45)
