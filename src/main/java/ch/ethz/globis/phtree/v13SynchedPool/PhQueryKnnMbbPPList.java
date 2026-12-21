@@ -1,6 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This software is the proprietary information of ETH Zurich
  * and Tilmann Zäschke.
@@ -134,7 +134,7 @@ public class PhQueryKnnMbbPPList<T> implements PhKnnQuery<T> {
 	}
 
 	private double estimateDistance(long[] key, Node node) {
-		Object v = node.doIfMatching(key, true, null, null, null, pht);
+		Object v = node.doIfMatching(key, true, null, null, pht);
 		if (v == null) {
 			//Okay, there is no perfect match:
 			//just perform a query on the current node and return the first value that we find.

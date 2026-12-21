@@ -1,5 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This software is the proprietary information of ETH Zurich.
  * Use is subject to license terms.
@@ -26,6 +27,7 @@ import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.test.util.TestSuper;
 import ch.ethz.globis.phtree.test.util.TestUtil;
 import ch.ethz.globis.phtree.v13.PhTree13;
+import ch.ethz.globis.phtree.v13SynchedPool.PhTree13SP;
 import ch.ethz.globis.phtree.v16.PhTree16;
 import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 
@@ -269,7 +271,7 @@ public class TestIndexUpdate extends TestSuper {
     public void testUpdateInPlaceKeepsSize() {
         // a and a2 differ only in a low bit, so update() rewrites the key in place.
         for (PhTree<String> t : Arrays.<PhTree<String>>asList(
-                new PhTree13<>(10), new PhTree16<>(10), new PhTree16HD<>(10))) {
+                new PhTree13<>(10), new PhTree13SP<>(10), new PhTree16<>(10), new PhTree16HD<>(10))) {
             long[] a = new long[10];
             long[] b = new long[10];
             b[0] = 1000;
@@ -285,11 +287,39 @@ public class TestIndexUpdate extends TestSuper {
     }
 
     @Test
+    public void testUpdateWithinLeafThatGetsMerged() {
+        // A and B form a leaf node below the root (postLen 2, they differ in bit 2). C lies in another
+        // slot of that leaf. Moving A to C removes A, so the leaf is merged into the root; C must then
+        // be inserted from the root, not from the discarded leaf. F keeps the root from being the leaf.
+        long[] a = {4, 0};
+        long[] b = {0, 0};
+        long[] c = {0, 4};
+        long[] f = {-1, -1};
+        for (PhTree<Integer> t : Arrays.<PhTree<Integer>>asList(
+                new PhTree13<>(2), new PhTree13SP<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
+            String msg = t.getClass().getSimpleName();
+            t.put(a, 1);
+            t.put(b, 5);
+            t.put(f, 7);
+
+            assertEquals(msg, 1, (int) t.update(a, c));
+
+            assertFalse(msg, t.contains(a));
+            assertEquals(msg, 1, (int) t.get(c));
+            assertEquals(msg, 5, (int) t.get(b));
+            assertEquals(msg, 7, (int) t.get(f));
+            assertEquals(msg, 3, t.size());
+            assertEquals(msg, 2, t.getStats().getNodeCount());
+        }
+    }
+
+    @Test
     public void testUpdateKeepsSize() {
         // Small moves are mostly rewritten in place, large moves are removed and re-inserted.
         for (int dim : new int[]{2, 3, 10}) {
             for (PhTree<Integer> t : Arrays.<PhTree<Integer>>asList(
-                    new PhTree13<>(dim), new PhTree16<>(dim), new PhTree16HD<>(dim))) {
+                    new PhTree13<>(dim), new PhTree13SP<>(dim), new PhTree16<>(dim),
+                    new PhTree16HD<>(dim))) {
                 String msg = t.getClass().getSimpleName() + " dim=" + dim;
                 Random r = new Random(dim);
                 List<long[]> keys = new ArrayList<>();

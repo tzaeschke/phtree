@@ -1,6 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -260,13 +260,13 @@ public class Node {
 	 * @param keyToMatch The key of the entry
 	 * @param getOnly True if we only get the value. False if we want to delete it.
 	 * @param parent parent node
-	 * @param newKey new key
-	 * @param insertRequired insert info
+	 * @param newKey for update(): the new key, which replaces the old key in place if it falls into
+	 *               the same slot of this node; otherwise the entry is removed. Else {@code null}.
 	 * @param tree tree
 	 * @return The sub node or null.
 	 */
 	Object doIfMatching(long[] keyToMatch, boolean getOnly, Node parent,
-			long[] newKey, int[] insertRequired, PhTree13SP<?> tree) {
+			long[] newKey, PhTree13SP<?> tree) {
 		
 		long hcPos = posInArray(keyToMatch, getPostLen());
 		
@@ -274,8 +274,11 @@ public class Node {
 			if (getOnly) {
 				return ntGetEntryIfMatches(hcPos, keyToMatch);
 			}			
-			Object v = ntRemoveEntry(hcPos, keyToMatch, newKey, insertRequired);
-			if (v != null && !(v instanceof Node)) {
+			Object v = ntRemoveEntry(hcPos, keyToMatch, newKey);
+			// For update(), the entry is only removed if the new key leaves its slot. Otherwise its
+			// key was rewritten in place and the entry stays.
+			boolean removed = newKey == null || calcConflictingBits(keyToMatch, newKey, -1L) > getPostLen();
+			if (removed && v != null && !(v instanceof Node)) {
 				//Found and removed entry.
 				tree.decreaseNrEntries();
 				if (getEntryCount() == 1) {
@@ -324,7 +327,7 @@ public class Node {
 				return v;
 			} else {
 				return deleteAndMergeIntoParent(pin, hcPos, keyToMatch, 
-							parent, newKey, insertRequired, v, tree);
+							parent, newKey, v, tree);
 			}			
 		}
 	}
@@ -467,7 +470,7 @@ public class Node {
     }
     
 	private Object deleteAndMergeIntoParent(int pinToDelete, long hcPos, long[] key,
-                                            Node parent, long[] newKey, int[] insertRequired, Object valueToDelete,
+                                            Node parent, long[] newKey, Object valueToDelete,
                                             PhTree13SP<?> tree) {
 		
 		int dims = key.length;
@@ -479,8 +482,6 @@ public class Node {
 			if (bitPosOfDiff <= getPostLen()) {
 				//replace
 				return replacePost(pinToDelete, hcPos, newKey);
-			} else {
-				insertRequired[0] = bitPosOfDiff;
 			}
 		}
 
@@ -797,11 +798,11 @@ public class Node {
 	 * @return see above
 	 */
 	Object ntRemoveAnything(long hcPos, int dims) {
-    	return NodeTreeV13.removeEntry(ind, hcPos, dims, null, null, null, null);
+    	return NodeTreeV13.removeEntry(ind, hcPos, dims, null, null, null);
 	}
 
-	Object ntRemoveEntry(long hcPos, long[] key, long[] newKey, int[] insertRequired) {
-    	return NodeTreeV13.removeEntry(ind, hcPos, key.length, key, newKey, insertRequired, this);
+	Object ntRemoveEntry(long hcPos, long[] key, long[] newKey) {
+    	return NodeTreeV13.removeEntry(ind, hcPos, key.length, key, newKey, this);
 	}
 
 	Object ntGetEntry(long hcPos, long[] outKey, long[] valTemplate) {

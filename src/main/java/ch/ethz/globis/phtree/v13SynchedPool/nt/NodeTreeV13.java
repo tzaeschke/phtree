@@ -1,6 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This software is the proprietary information of ETH Zurich
  * and Tilmann Zäschke.
@@ -211,7 +211,7 @@ public class NodeTreeV13<T> implements MaxKTreeI {
 	 */
 	public static <T> Object removeEntry(
             NtNode<T> root, long hcPos, int outerDims, MutableInt entryCount) {
-		Object t = removeEntry(root, hcPos, outerDims, null, null, null, (Node)null);
+		Object t = removeEntry(root, hcPos, outerDims, null, null, (Node)null);
 		if (t != null) {
 			entryCount.dec();
 		}
@@ -225,14 +225,13 @@ public class NodeTreeV13<T> implements MaxKTreeI {
 	 * @param outerDims dimensions in main tree
 	 * @param keyToMatch key
 	 * @param newKey new key (for updates)
-	 * @param insertRequired insert required?
 	 * @param phNode parent node
 	 * @return The value of the removed key or null
      * @param <T> value type
 	 */
 	@SuppressWarnings("unchecked")
 	public static <T> Object removeEntry(NtNode<T> root, long hcPos, int outerDims,
-                                         long[] keyToMatch, long[] newKey, int[] insertRequired, Node phNode) {
+                                         long[] keyToMatch, long[] newKey, Node phNode) {
     	NtNode<T> parentNode = null;
     	int parentPin = -1;
     	long parentHcPos = -1;
@@ -296,8 +295,6 @@ public class NodeTreeV13<T> implements MaxKTreeI {
 						if (bitPosOfDiff <= phNode.getPostLen()) {
 							//replace
 							return currentNode.replaceEntry(pin, newKey, localVal);
-						} else {
-							insertRequired[0] = bitPosOfDiff;
 						}
 					}
 

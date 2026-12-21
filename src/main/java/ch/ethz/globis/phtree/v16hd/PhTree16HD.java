@@ -321,42 +321,33 @@ public class PhTree16HD<T> implements PhTree<T> {
 	@Override
 	public T update(long[] oldKey, long[] newKey) {
 		long[] hcBuf = BitsHD.newArray(dims);
-		Node[] stack = new Node[64];
-		int stackSize = 0;
-		
-		Object o = getRoot();
-		Node parentNode = null;
+		// If the key cannot be rewritten in place, the entry is re-inserted from the lowest node on
+		// the path that contains both keys. This avoids a second traversal from the root.
+		int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
+		Node leaf = null, leafParent = null, insertNode = null;
 		final UpdateInfo ui = uiPool.get().init(newKey);
-		
+		Object o = getRoot();
 		while (o instanceof Node) {
-			Node currentNode = (Node) o;
-			stack[stackSize++] = currentNode;
-			o = currentNode.doIfMatching(oldKey, false, parentNode, ui, this, hcBuf);
-			parentNode = currentNode;
+			leafParent = leaf;
+			leaf = (Node) o;
+			if (leaf.getPostLen() + 1 >= diffBits) {
+				insertNode = leaf;
+			}
+			o = leaf.doIfMatching(oldKey, false, leafParent, ui, this, hcBuf);
 		}
-		
 		Object value = o == PhTreeHelper.NULL ? null : o;
 
-		//traverse the tree from bottom to top
-		//this avoids extracting and checking infixes.
-		if (ui.insertRequired != NO_INSERT_REQUIRED) {
-			//ignore lowest node, except if it is the root node
-			if (stack[stackSize-1].getEntryCount() == 0 && stackSize > 1) {
-				//The node may have been deleted
-				stackSize--;
+		if (ui.isInsertRequired()) {
+			// The leaf may have been merged into its parent, except if it is the root.
+			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
+				insertNode = leafParent;
 			}
-			while (stackSize > 0) {
-				if (stack[--stackSize].getPostLen()+1 >= ui.insertRequired) {
-					o = stack[stackSize];
-					while (o instanceof Node) {
-						Node currentNode = (Node) o;
-						o = currentNode.doInsertIfMatching(newKey, value, this, hcBuf);
-					}
-					ui.insertRequired = NO_INSERT_REQUIRED;
-					break;
-				}
+			o = insertNode;
+			while (o instanceof Node) {
+				o = ((Node) o).doInsertIfMatching(newKey, value, this, hcBuf);
 			}
-		}		
+			ui.insertRequired = NO_INSERT_REQUIRED;
+		}
 		uiPool.offer(ui);
 		return (T) value;
 	}

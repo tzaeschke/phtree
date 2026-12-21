@@ -16,9 +16,12 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
 - Added `PhTree.relocate()` to move all or part of an entry to another key with a single traversal
   (PH-Tree v13, v16 and v16hd). `PhTreeMultiMapF2.update()` and `PhTreeMultiMapSF2.update()` now use it.
   [#46](https://github.com/tzaeschke/phtree/pull/46)
-- Fixed `PhTree16.update()` and `PhTree16HD.update()`: wrong `size()` when the new key
-  was rewritten in place.
+- Fixed `PhTree16.update()`, `PhTree16HD.update()` and `PhTree13SP.update()`: wrong `size()` when
+  the new key was rewritten in place.
   [#47](https://github.com/tzaeschke/phtree/pull/47)
+- `update()` no longer allocates on every call (PH-Tree v13, v13SP, v16 and v16hd), which makes it
+  10-25% faster in most cases.
+  [#48](https://github.com/tzaeschke/phtree/pull/48)
 
 ## 2.8.2 - 2025-02-02
 
