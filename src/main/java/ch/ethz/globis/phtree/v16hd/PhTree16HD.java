@@ -308,7 +308,12 @@ public class PhTree16HD<T> implements PhTree<T> {
 		int insertRequired = NO_INSERT_REQUIRED;
 		UpdateInfo init(long[] newKey) {
 			this.newKey = newKey;
+			this.insertRequired = NO_INSERT_REQUIRED;
 			return this;
+		}
+		/** @return true if the entry was removed and has to be re-inserted with the new key */
+		boolean isInsertRequired() {
+			return insertRequired != NO_INSERT_REQUIRED;
 		}
 	}
 	
