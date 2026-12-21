@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This file is part of the PH-Tree project.
  *

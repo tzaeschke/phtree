@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This file is part of the PH-Tree project.
  *
@@ -135,7 +135,8 @@ public class TestRelocate {
                 return false;
             }
         };
-        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
+        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(
+                new PhTree11<>(2), new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
             assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, new SplitHandler()));
             assertEquals(0, tree.size());
 
@@ -144,6 +145,31 @@ public class TestRelocate {
             assertEquals(5, (int) tree.get(1, 2));
             assertNull(tree.get(3, 4));
             assertEquals(1, tree.size());
+        }
+    }
+
+    @Test
+    public void testRelocateMergeReturningNull() {
+        RelocateHandler<Integer> broken = new RelocateHandler<Integer>() {
+            @Override
+            public Integer remainder(Integer oldEntry) {
+                return null;
+            }
+
+            @Override
+            public Integer merge(Integer newEntry) {
+                return null;
+            }
+        };
+        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(
+                new PhTree11<>(2), new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
+            tree.put(new long[]{1, 2}, 5);
+            try {
+                tree.relocate(new long[]{1, 2}, new long[]{3, 4}, broken);
+                fail(tree.getClass().getSimpleName());
+            } catch (NullPointerException e) {
+                // expected
+            }
         }
     }
 
