@@ -21,6 +21,7 @@ import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.PhTree.RelocateHandler;
 import ch.ethz.globis.phtree.PhTreeMultiMapF2;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2;
+import ch.ethz.globis.phtree.v11.PhTree11;
 import ch.ethz.globis.phtree.v13.PhTree13;
 import ch.ethz.globis.phtree.v16.PhTree16;
 import ch.ethz.globis.phtree.v16hd.PhTree16HD;
@@ -116,9 +117,14 @@ public class TestRelocate {
     }
 
     @Test
+    public void testRelocatePhTree16HD() {
+        runRelocate(PhTree16HD::new, 1, 2, 3, 10, 64, 70);
+    }
+
+    @Test
     public void testRelocateDefaultImplementation() {
-        // PhTree16HD does not override relocate() and does not support compute()
-        runRelocate(PhTree16HD::new, 3, 10);
+        // PhTree11 does not override relocate() and does not support compute()
+        runRelocate(PhTree11::new, 3, 10);
     }
 
     @Test
@@ -129,7 +135,7 @@ public class TestRelocate {
                 return false;
             }
         };
-        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(new PhTree13<>(2), new PhTree16<>(2))) {
+        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
             assertFalse(tree.relocate(new long[]{1, 2}, new long[]{3, 4}, new SplitHandler()));
             assertEquals(0, tree.size());
 
