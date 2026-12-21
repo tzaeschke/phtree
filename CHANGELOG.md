@@ -19,8 +19,7 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
 - Fixed `PhTree16.update()`, `PhTree16HD.update()` and `PhTree13SP.update()`: wrong `size()` when
   the new key was rewritten in place.
   [#47](https://github.com/tzaeschke/phtree/pull/47)
-- `update()` no longer allocates on every call (PH-Tree v13, v13SP, v16 and v16hd), which makes it
-  10-25% faster in most cases.
+- `update()` no longer allocates on every call (PH-Tree v13, v13SP, v16 and v16hd).
   [#48](https://github.com/tzaeschke/phtree/pull/48)
 
 ## 2.8.2 - 2025-02-02
