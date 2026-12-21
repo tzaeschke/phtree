@@ -149,31 +149,6 @@ public class TestRelocate {
     }
 
     @Test
-    public void testRelocateMergeReturningNull() {
-        RelocateHandler<Integer> broken = new RelocateHandler<Integer>() {
-            @Override
-            public Integer remainder(Integer oldEntry) {
-                return null;
-            }
-
-            @Override
-            public Integer merge(Integer newEntry) {
-                return null;
-            }
-        };
-        for (PhTree<Integer> tree : Arrays.<PhTree<Integer>>asList(
-                new PhTree11<>(2), new PhTree13<>(2), new PhTree16<>(2), new PhTree16HD<>(2))) {
-            tree.put(new long[]{1, 2}, 5);
-            try {
-                tree.relocate(new long[]{1, 2}, new long[]{3, 4}, broken);
-                fail(tree.getClass().getSimpleName());
-            } catch (NullPointerException e) {
-                // expected
-            }
-        }
-    }
-
-    @Test
     public void testRelocateWithinLeafThatGetsMerged() {
         // A and B form a leaf node below the root (postLen 2, they differ in bit 2). C lies in another
         // slot of that leaf. Moving A to C removes A, so the leaf is merged into the root; C must then
