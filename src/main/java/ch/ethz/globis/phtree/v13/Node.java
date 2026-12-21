@@ -210,11 +210,13 @@ public class Node {
 	 * @param parent parent node
 	 * @param newKey for update(): the new key, which replaces the old key in place if it falls into
 	 *               the same slot of this node; otherwise the entry is removed. Else {@code null}.
+	 * @param diffBits for update(): the highest bit in which the old and new key differ.
+	 *                 Ignored if {@code newKey} is {@code null}.
 	 * @param tree tree
 	 * @return The sub node or null.
 	 */
 	Object doIfMatching(long[] keyToMatch, boolean getOnly, Node parent,
-						long[] newKey, PhTree13<?> tree) {
+						long[] newKey, int diffBits, PhTree13<?> tree) {
 
 		long hcPos = posInArray(keyToMatch, getPostLen());
 
@@ -257,7 +259,7 @@ public class Node {
 				return v;
 			} else {
 				return deleteAndMergeIntoParent(pin, hcPos, keyToMatch,
-						parent, newKey, v, tree);
+						parent, newKey, diffBits, v, tree);
 			}
 		}
 	}
@@ -306,7 +308,7 @@ public class Node {
 			//perfect match
 			T newValue = remappingFunction.apply(keyToMatch, PhTreeHelper.unmaskNull(v));
 			if (newValue == null) {
-				deleteAndMergeIntoParent(pin, hcPos, keyToMatch, parent, null, v, tree);
+				deleteAndMergeIntoParent(pin, hcPos, keyToMatch, parent, null, 0, v, tree);
 			} else {
 				values[pin] = newValue;
 			}
@@ -402,7 +404,7 @@ public class Node {
 				values[pin] = newValue;
 				return newValue;
 			}
-			deleteAndMergeIntoParent(pin, hcPos, newKey, parent, null, null, tree);
+			deleteAndMergeIntoParent(pin, hcPos, newKey, parent, null, 0, null, tree);
 			return null;
 		}
 
@@ -496,7 +498,7 @@ public class Node {
     }
     
 	private Object deleteAndMergeIntoParent(int pinToDelete, long hcPos, long[] key, 
-			Node parent, long[] newKey, Object valueToDelete, 
+			Node parent, long[] newKey, int diffBits, Object valueToDelete,
 			PhTree13<?> tree) {
 		
 		int dims = key.length;
@@ -504,8 +506,7 @@ public class Node {
 		//Check for update()
 		if (newKey != null) {
 			//replace
-			int bitPosOfDiff = calcConflictingBits(key, newKey, -1L);
-			if (bitPosOfDiff <= getPostLen()) {
+			if (diffBits <= getPostLen()) {
 				//replace
 				return replacePost(pinToDelete, hcPos, newKey);
 			}

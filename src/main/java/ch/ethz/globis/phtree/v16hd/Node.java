@@ -126,8 +126,10 @@ public class Node {
 	 * @param keyToMatch The key of the entry
 	 * @param getOnly True if we only get the value. False if we want to delete it.
 	 * @param parent parent node
-	 * @param newKey for update(): the new key, else {@code null}
-	 * @param diffBits for update(): the highest bit in which the old and new key differ
+	 * @param newKey for update(): the new key, which replaces the old key in place if it falls into
+	 *               the same slot of this node; otherwise the entry is removed. Else {@code null}.
+	 * @param diffBits for update(): the highest bit in which the old and new key differ.
+	 *                 Ignored if {@code newKey} is {@code null}.
 	 * @param tree tree
 	 * @return The sub node or null.
 	 */
@@ -618,7 +620,8 @@ public class Node {
 	 * @param hcPos hc pos
 	 * @param key key
 	 * @param newKey for update(): the new key, else {@code null}
-	 * @param diffBits for update(): the highest bit in which the old and new key differ
+	 * @param diffBits for update(): the highest bit in which the old and new key differ.
+	 *                 Ignored if {@code newKey} is {@code null}.
 	 * @return See contract.
 	 */
 	private Object removeEntry(long[] hcPos, long[] key, long[] newKey, int diffBits, PhTree16HD<?> tree) {

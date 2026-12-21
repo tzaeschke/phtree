@@ -238,7 +238,7 @@ public class PhTree13<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 		return o != null;
 	}
@@ -250,7 +250,7 @@ public class PhTree13<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 		return o == PhTreeHelper.NULL ? null : (T) o;
 	}
@@ -268,7 +268,7 @@ public class PhTree13<T> implements PhTree<T> {
 		Node parentNode = null;
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, false, parentNode, null, this);
+			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this);
 			parentNode = currentNode;
 		}
 		return (T) o;
@@ -290,7 +290,7 @@ public class PhTree13<T> implements PhTree<T> {
 			if (leafPostLen + 1 >= diffBits) {
 				insertNode = leaf;
 			}
-			o = leaf.doIfMatching(oldKey, false, leafParent, newKey, this);
+			o = leaf.doIfMatching(oldKey, false, leafParent, newKey, diffBits, this);
 		}
 		if (o == null) {
 			return null;
@@ -328,7 +328,7 @@ public class PhTree13<T> implements PhTree<T> {
 				insertNode = leaf;
 				insertParent = leafParent;
 			}
-			o = leaf.doIfMatching(oldKey, true, null, null, this);
+			o = leaf.doIfMatching(oldKey, true, null, null, 0, this);
 		}
 		if (o == null) {
 			return false;
@@ -348,12 +348,12 @@ public class PhTree13<T> implements PhTree<T> {
 			}
 		} else if (diffBits <= leaf.getPostLen()) {
 			// The new key falls into the slot of the old key: rewrite the key in place.
-			leaf.doIfMatching(oldKey, false, leafParent, newKey, this);
+			leaf.doIfMatching(oldKey, false, leafParent, newKey, diffBits, this);
 			T merged = Objects.requireNonNull(handler.merge(null));
 			leaf.<T>doCompute(newKey, false, leafParent, this, (k, v) -> merged);
 			return true;
 		} else {
-			leaf.doIfMatching(oldKey, false, leafParent, null, this);
+			leaf.doIfMatching(oldKey, false, leafParent, null, 0, this);
 			// The leaf may have been merged into its parent, except if it is the root.
 			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
 				insertNode = leafParent;
@@ -411,7 +411,7 @@ public class PhTree13<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 
 		if (o != null && Objects.equals(o, oldValue)) {
@@ -430,7 +430,7 @@ public class PhTree13<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 
 		if (o != null) {

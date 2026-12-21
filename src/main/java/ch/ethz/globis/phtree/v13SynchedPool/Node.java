@@ -262,11 +262,13 @@ public class Node {
 	 * @param parent parent node
 	 * @param newKey for update(): the new key, which replaces the old key in place if it falls into
 	 *               the same slot of this node; otherwise the entry is removed. Else {@code null}.
+	 * @param diffBits for update(): the highest bit in which the old and new key differ.
+	 *                 Ignored if {@code newKey} is {@code null}.
 	 * @param tree tree
 	 * @return The sub node or null.
 	 */
 	Object doIfMatching(long[] keyToMatch, boolean getOnly, Node parent,
-			long[] newKey, PhTree13SP<?> tree) {
+			long[] newKey, int diffBits, PhTree13SP<?> tree) {
 		
 		long hcPos = posInArray(keyToMatch, getPostLen());
 		
@@ -274,10 +276,10 @@ public class Node {
 			if (getOnly) {
 				return ntGetEntryIfMatches(hcPos, keyToMatch);
 			}			
-			Object v = ntRemoveEntry(hcPos, keyToMatch, newKey);
+			Object v = ntRemoveEntry(hcPos, keyToMatch, newKey, diffBits);
 			// For update(), the entry is only removed if the new key leaves its slot. Otherwise its
 			// key was rewritten in place and the entry stays.
-			boolean removed = newKey == null || calcConflictingBits(keyToMatch, newKey, -1L) > getPostLen();
+			boolean removed = newKey == null || diffBits > getPostLen();
 			if (removed && v != null && !(v instanceof Node)) {
 				//Found and removed entry.
 				tree.decreaseNrEntries();
@@ -327,7 +329,7 @@ public class Node {
 				return v;
 			} else {
 				return deleteAndMergeIntoParent(pin, hcPos, keyToMatch, 
-							parent, newKey, v, tree);
+							parent, newKey, diffBits, v, tree);
 			}			
 		}
 	}
@@ -470,7 +472,7 @@ public class Node {
     }
     
 	private Object deleteAndMergeIntoParent(int pinToDelete, long hcPos, long[] key,
-                                            Node parent, long[] newKey, Object valueToDelete,
+                                            Node parent, long[] newKey, int diffBits, Object valueToDelete,
                                             PhTree13SP<?> tree) {
 		
 		int dims = key.length;
@@ -478,8 +480,7 @@ public class Node {
 		//Check for update()
 		if (newKey != null) {
 			//replace
-			int bitPosOfDiff = calcConflictingBits(key, newKey, -1L);
-			if (bitPosOfDiff <= getPostLen()) {
+			if (diffBits <= getPostLen()) {
 				//replace
 				return replacePost(pinToDelete, hcPos, newKey);
 			}
@@ -798,11 +799,11 @@ public class Node {
 	 * @return see above
 	 */
 	Object ntRemoveAnything(long hcPos, int dims) {
-    	return NodeTreeV13.removeEntry(ind, hcPos, dims, null, null, null);
+    	return NodeTreeV13.removeEntry(ind, hcPos, dims, null, null, 0, null);
 	}
 
-	Object ntRemoveEntry(long hcPos, long[] key, long[] newKey) {
-    	return NodeTreeV13.removeEntry(ind, hcPos, key.length, key, newKey, this);
+	Object ntRemoveEntry(long hcPos, long[] key, long[] newKey, int diffBits) {
+    	return NodeTreeV13.removeEntry(ind, hcPos, key.length, key, newKey, diffBits, this);
 	}
 
 	Object ntGetEntry(long hcPos, long[] outKey, long[] valTemplate) {

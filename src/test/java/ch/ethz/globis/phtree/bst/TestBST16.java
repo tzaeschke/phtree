@@ -144,7 +144,8 @@ public class TestBST16 {
 		//remove some
 		long l41 = System.currentTimeMillis();
 		for (BSTEntry i : list) {
-			assertEquals(-(Integer)i.getValue(), ht.bstRemove((Integer)i.getValue(), i.getKdKey(), null, 0, tree).getValue());
+			assertEquals(-(Integer)i.getValue(),
+					ht.bstRemove((Integer)i.getValue(), i.getKdKey(), null, 0, tree).getValue());
 		}
 		long l42 = System.currentTimeMillis();
 		assertEquals(0, ht.getEntryCount());

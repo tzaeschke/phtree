@@ -150,7 +150,8 @@ public class TestBST16hd {
 			//if (i%1000 == 0) 
 //			System.out.println("rem=" + i.getValue());
 //			System.out.println("rem2=" + ht.bstRemove((Integer)i.getValue(), i.getKdKey(), null));
-			assertEquals(-((long[])i.getValue())[0], ht.bstRemove((long[])i.getValue(), i.getKdKey(), null, 0, tree).getValue());
+			assertEquals(-((long[])i.getValue())[0],
+					ht.bstRemove((long[])i.getValue(), i.getKdKey(), null, 0, tree).getValue());
 //			if (ht.size() % 100_000 == 0) {
 //				println(ht.getStats().toString());
 //			}

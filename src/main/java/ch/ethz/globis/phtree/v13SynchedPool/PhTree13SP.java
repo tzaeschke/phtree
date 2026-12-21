@@ -243,7 +243,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 		return (T) o != null;
 	}
@@ -255,7 +255,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 		Object o = getRoot();
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, true, null, null, this);
+			o = currentNode.doIfMatching(key, true, null, null, 0, this);
 		}
 		return o == PhTreeHelper.NULL ? null : (T) o;
 	}
@@ -273,7 +273,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 		Node parentNode = null;
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
-			o = currentNode.doIfMatching(key, false, parentNode, null, this);
+			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this);
 			parentNode = currentNode;
 		}
 		return (T) o;
@@ -295,7 +295,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 			if (leafPostLen + 1 >= diffBits) {
 				insertNode = leaf;
 			}
-			o = leaf.doIfMatching(oldKey, false, leafParent, newKey, this);
+			o = leaf.doIfMatching(oldKey, false, leafParent, newKey, diffBits, this);
 		}
 		if (o == null) {
 			return null;
