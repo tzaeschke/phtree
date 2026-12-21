@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -137,17 +137,17 @@ public class BSTreePage {
         return subPages[pos]; 
 	}
 	
-	public BSTEntry findAndRemove(long key, long[] kdKey, Node node, PhTree16.UpdateInfo ui) {
+	public BSTEntry findAndRemove(long key, long[] kdKey, Node node, long[] newKey, int diffBits) {
 		//The stored value[i] is the min-values of the according page[i+1} 
         int pos = binarySearchInnerNode(key);
         //read page before that value
         BSTreePage page = subPages[pos]; 
         BSTEntry result;
         if (page.isLeaf()) {
-        	result = page.remove(key, kdKey, node, ui);
+        	result = page.remove(key, kdKey, node, newKey, diffBits);
             checkUnderflowSubpageLeaf(pos, node);
         } else {
-        	result = page.findAndRemove(key, kdKey, node, ui);
+        	result = page.findAndRemove(key, kdKey, node, newKey, diffBits);
         	handleUnderflowSubInner(pos);
         }
         return result;
@@ -573,7 +573,7 @@ public class BSTreePage {
 	}
 	
 
-	public BSTEntry remove(long key, long[] kdKey, Node node, PhTree16.UpdateInfo ui) {
+	public BSTEntry remove(long key, long[] kdKey, Node node, long[] newKey, int diffBits) {
 		int i = binarySearch(key);
 		if (i < 0) {
 			//key not found
@@ -582,7 +582,7 @@ public class BSTreePage {
 
 		// first remove the element
 		BSTEntry prevValue = values[i];
-		REMOVE_OP op = node.bstInternalRemoveCallback(prevValue, kdKey, ui);
+		REMOVE_OP op = node.bstInternalRemoveCallback(prevValue, kdKey, newKey, diffBits);
 		switch (op) {
 			case REMOVE_RETURN:
 				System.arraycopy(keys, i+1, keys, i, nEntries-i-1);

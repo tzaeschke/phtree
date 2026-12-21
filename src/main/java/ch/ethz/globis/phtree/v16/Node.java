@@ -29,7 +29,6 @@ import ch.ethz.globis.phtree.PhTreeHelper;
 import ch.ethz.globis.phtree.util.PhTreeStats;
 import ch.ethz.globis.phtree.util.StringBuilderLn;
 import ch.ethz.globis.phtree.util.unsynced.LongArrayOps;
-import ch.ethz.globis.phtree.v16.PhTree16.UpdateInfo;
 import ch.ethz.globis.phtree.v16.bst.BSTIteratorAll;
 import ch.ethz.globis.phtree.v16.bst.BSTreePage;
 
@@ -126,11 +125,15 @@ public class Node {
 	 * @param keyToMatch The key of the entry
 	 * @param getOnly True if we only get the value. False if we want to delete it.
 	 * @param parent parent node
-	 * @param insertRequired insertion info
+	 * @param newKey for update(): the new key, which replaces the old key in place if it falls into
+	 *               the same slot of this node; otherwise the entry is removed. Else {@code null}.
+	 * @param diffBits for update(): the highest bit in which the old and new key differ.
+	 *                 Ignored if {@code newKey} is {@code null}.
 	 * @param tree tree
 	 * @return The sub node or null.
 	 */
-	Object doIfMatching(long[] keyToMatch, boolean getOnly, Node parent, UpdateInfo insertRequired, PhTree16<?> tree) {
+	Object doIfMatching(long[] keyToMatch, boolean getOnly, Node parent, long[] newKey, int diffBits,
+			PhTree16<?> tree) {
 
 		long hcPos = posInArray(keyToMatch, getPostLen());
 
@@ -138,11 +141,10 @@ public class Node {
 			BSTEntry e = getEntry(hcPos, keyToMatch);
 			return e != null ? e.getValue() : null;
 		}
-		Object v = removeEntry(hcPos, keyToMatch, insertRequired, tree);
-		// For update(), the entry is only removed if it has to be re-inserted. Otherwise its key
-		// was rewritten in place and the entry stays.
-		boolean removed = insertRequired == null || insertRequired.isInsertRequired();
-		if (removed && v != null && !(v instanceof Node)) {
+		Object v = removeEntry(hcPos, keyToMatch, newKey, diffBits, tree);
+		// For update(), the entry stays if its key was rewritten in place, see bstInternalRemoveCallback().
+		if (v != null && !(v instanceof Node)
+				&& (newKey == null || diffBits > getPostLen())) {
 			//Found and removed entry.
 			tree.decreaseNrEntries();
 			if (getEntryCount() == 1) {
@@ -443,13 +445,13 @@ public class Node {
     }
 
 
-    public BSTEntry bstRemove(long key, long[] kdKey, PhTree16.UpdateInfo ui, PhTree16<?> tree) {
+    public BSTEntry bstRemove(long key, long[] kdKey, long[] newKey, int diffBits, PhTree16<?> tree) {
 		final BSTreePage rootPage = getRoot();
 		if (rootPage.isLeaf()) {
-			return rootPage.remove(key, kdKey, this, ui);
+			return rootPage.remove(key, kdKey, this, newKey, diffBits);
 		}
 
-		BSTEntry result = rootPage.findAndRemove(key, kdKey, this, ui);
+		BSTEntry result = rootPage.findAndRemove(key, kdKey, this, newKey, diffBits);
 		if (rootPage.getNKeys() == 0) {
 			root = rootPage.getFirstSubPage();
 			root.setParent(null);
@@ -652,7 +654,7 @@ public class Node {
 	}
 
 	Object removeEntry(long hcPos, long[] keyToMatch, Node parent, PhTree16<?> tree) {
-		Object v = removeEntry(hcPos, keyToMatch, (UpdateInfo)null, tree);
+		Object v = removeEntry(hcPos, keyToMatch, null, 0, tree);
 		if (v != null && !(v instanceof Node)) {
 			//Found and removed entry.
 			tree.decreaseNrEntries();
@@ -684,12 +686,14 @@ public class Node {
      *
      * @param hcPos hc pos
      * @param key   key
-     * @param ui    UpdateInfo
+     * @param newKey for update(): the new key, else {@code null}
+     * @param diffBits for update(): the highest bit in which the old and new key differ.
+     *                 Ignored if {@code newKey} is {@code null}.
      * @return See contract.
      */
-    private Object removeEntry(long hcPos, long[] key, UpdateInfo ui, PhTree16<?> tree) {
+    private Object removeEntry(long hcPos, long[] key, long[] newKey, int diffBits, PhTree16<?> tree) {
         //Only remove value-entries, node-entries are simply returned without removing them
-        BSTEntry prev = bstRemove(hcPos, key, ui, tree);
+        BSTEntry prev = bstRemove(hcPos, key, newKey, diffBits, tree);
         //return values:
         // - null -> not found / remove failed
         // - Node -> recurse node
@@ -704,22 +708,19 @@ public class Node {
         return prev == null ? null : prev.getValue();
     }
 
-    public REMOVE_OP bstInternalRemoveCallback(BSTEntry currentEntry, long[] key, UpdateInfo ui) {
+    public REMOVE_OP bstInternalRemoveCallback(BSTEntry currentEntry, long[] key, long[] newKey, int diffBits) {
         if (matches(currentEntry, key)) {
             if (currentEntry.getValue() instanceof Node) {
                 return REMOVE_OP.KEEP_RETURN;
             }
-            if (ui != null) {
+            if (newKey != null) {
                 //replace
-                int bitPosOfDiff = Node.calcConflictingBits(key, ui.newKey, -1L);
-                if (bitPosOfDiff <= getPostLen()) {
+                if (diffBits <= getPostLen()) {
                     //replace
                     //simply replace kdKey!!
                     //Replacing the long[] should be correct (and fastest, and avoiding GC)
-                    currentEntry.set(currentEntry.getKey(), ui.newKey, currentEntry.getValue());
+                    currentEntry.set(currentEntry.getKey(), newKey, currentEntry.getValue());
                     return REMOVE_OP.KEEP_RETURN;
-                } else {
-                    ui.insertRequired = bitPosOfDiff;
                 }
             }
             return REMOVE_OP.REMOVE_RETURN;

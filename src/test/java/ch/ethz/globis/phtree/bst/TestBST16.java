@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This software is the proprietary information of Tilmann Zäschke.
  * Use is subject to license terms.
@@ -144,7 +144,8 @@ public class TestBST16 {
 		//remove some
 		long l41 = System.currentTimeMillis();
 		for (BSTEntry i : list) {
-			assertEquals(-(Integer)i.getValue(), ht.bstRemove((Integer)i.getValue(), i.getKdKey(), null, tree).getValue());
+			assertEquals(-(Integer)i.getValue(),
+					ht.bstRemove((Integer)i.getValue(), i.getKdKey(), null, 0, tree).getValue());
 		}
 		long l42 = System.currentTimeMillis();
 		assertEquals(0, ht.getEntryCount());
@@ -186,7 +187,7 @@ public class TestBST16 {
 			}
 			
 			for (int i = 0; i < 100000; i++) {
-				BSTEntry e = ht.bstRemove(i, new long[] {i}, null, tree);
+				BSTEntry e = ht.bstRemove(i, new long[] {i}, null, 0, tree);
 				assertEquals(i, (int)e.getValue());
 			}
 		
@@ -207,7 +208,7 @@ public class TestBST16 {
 		BSTIteratorMask iterMask = new BSTIteratorMask().reset(ht.getRoot(), 0, 0xFFFFFFFFFFFEL, ht.getEntryCount());
 		assertFalse(iterMask.hasNextEntry());
 				
-		BSTEntry e2 = ht.bstRemove(12345, null, null, tree);
+		BSTEntry e2 = ht.bstRemove(12345, null, null, 0, tree);
 		assertNull(e2);
 	}
 

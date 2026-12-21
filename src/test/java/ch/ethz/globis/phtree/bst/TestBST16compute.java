@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  *
  * This software is the proprietary information of Tilmann Zäschke.
  * Use is subject to license terms.
@@ -194,7 +194,7 @@ public class TestBST16compute {
 			}
 			
 			for (int i = 0; i < 100000; i++) {
-				BSTEntry e = ht.bstRemove(i, new long[] {i}, null, tree);
+				BSTEntry e = ht.bstRemove(i, new long[] {i}, null, 0, tree);
 				assertEquals(i, (int)e.getValue());
 			}
 		
@@ -215,7 +215,7 @@ public class TestBST16compute {
 		BSTIteratorMask iterMask = new BSTIteratorMask().reset(ht.getRoot(), 0, 0xFFFFFFFFFFFEL, ht.getEntryCount());
 		assertFalse(iterMask.hasNextEntry());
 				
-		BSTEntry e2 = ht.bstRemove(12345, null, null, tree);
+		BSTEntry e2 = ht.bstRemove(12345, null, null, 0, tree);
 		assertNull(e2);
 	}
 
