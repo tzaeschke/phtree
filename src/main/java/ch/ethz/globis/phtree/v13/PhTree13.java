@@ -347,7 +347,7 @@ public class PhTree13<T> implements PhTree<T> {
 
 			Node leaf = stack[depth - 1];
 			Node leafParent = depth > 1 ? stack[depth - 2] : null;
-			int diffBits = Long.SIZE - Long.numberOfLeadingZeros(xorAll(oldKey, newKey));
+			int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
 			int stackSize = depth;
 			if (diffBits == 0 || remainder != null) {
 				// Same key: store the merged entry. Otherwise keep the remainder at the old key.
@@ -389,14 +389,6 @@ public class PhTree13<T> implements PhTree<T> {
 			// Do not keep nodes reachable.
 			Arrays.fill(stack, 0, depth, null);
 		}
-	}
-
-	private static long xorAll(long[] key1, long[] key2) {
-		long diff = 0;
-		for (int i = 0; i < key1.length; i++) {
-			diff |= key1[i] ^ key2[i];
-		}
-		return diff;
 	}
 
 

@@ -147,6 +147,51 @@ public class TestRelocate {
         }
     }
 
+    @Test
+    public void testRelocateNullValues() {
+        // Stored null values must count as existing entries, and as "no entry" for merge().
+        RelocateHandler<Integer> handler = new RelocateHandler<Integer>() {
+            @Override
+            public Integer remainder(Integer oldEntry) {
+                return oldEntry == null ? 7 : null;
+            }
+
+            @Override
+            public Integer merge(Integer newEntry) {
+                return newEntry == null ? 1 : newEntry + 1;
+            }
+        };
+        List<PhTree<Integer>> trees = new ArrayList<>();
+        for (int dim : new int[]{2, 10}) {
+            trees.addAll(Arrays.asList(new PhTree11<>(dim), new PhTree13<>(dim), new PhTree16<>(dim)));
+        }
+        // Only v16hd supports more than 63 dimensions.
+        for (int dim : new int[]{2, 10, 70}) {
+            trees.add(new PhTree16HD<>(dim));
+        }
+        for (PhTree<Integer> tree : trees) {
+            int dim = tree.getDim();
+            long[] k1 = new long[dim];
+            long[] k2 = k1.clone();
+            k2[0] = 1;                  // close to k1
+            long[] k3 = k1.clone();
+            k3[dim - 1] = 1L << 40;     // far from k1 and k2
+            tree.put(k1, null);
+            tree.put(k2, null);
+
+            // Old value is null: 7 stays, 1 moves to the new key.
+            assertTrue(tree.relocate(k1, k3, handler));
+            // Old value 1 moves completely; the null at the new key counts as no entry.
+            assertTrue(tree.relocate(k3, k2, handler));
+
+            String msg = tree.getClass().getSimpleName() + " dim=" + dim;
+            assertEquals(msg, 7, (int) tree.get(k1));
+            assertEquals(msg, 1, (int) tree.get(k2));
+            assertFalse(msg, tree.contains(k3));
+            assertEquals(msg, 2, tree.size());
+        }
+    }
+
     /** Grid points: a small range creates many keys with several values. */
     private static double[] randomPoint(Random r, int dim, int range) {
         return r.ints(dim, 0, range).asDoubleStream().toArray();
@@ -154,6 +199,7 @@ public class TestRelocate {
 
     @Test
     public void testMultiMapF2Update() {
+        // dim 10 uses PH-Tree v16, the others use v13. Multimaps don't work on v16hd (no compute()).
         for (int dim : new int[]{1, 2, 3, 10}) {
             Random r = new Random(dim);
             PhTreeMultiMapF2<Integer> idx = PhTreeMultiMapF2.create(dim);
@@ -193,7 +239,8 @@ public class TestRelocate {
 
     @Test
     public void testMultiMapSF2Update() {
-        for (int dim : new int[]{1, 2, 3}) {
+        // The backing tree has 2*dim dimensions: dim 5 uses PH-Tree v16, the others use v13.
+        for (int dim : new int[]{1, 2, 3, 5}) {
             Random r = new Random(dim);
             PhTreeMultiMapSF2<Integer> idx = PhTreeMultiMapSF2.create(dim);
             List<double[][]> ref = new ArrayList<>();

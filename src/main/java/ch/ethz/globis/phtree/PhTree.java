@@ -220,7 +220,7 @@ public interface PhTree<T> {
 	 * Move all or part of an entry to another key, as decided by the handler.
 	 * Implementations may override this to avoid traversing the tree twice.
 	 * The handler must not modify this tree. The tree may keep a reference to {@code newKey},
-	 * so do not change that array afterwards.
+	 * so do not change that array afterwards. It does not keep a reference to {@code oldKey}.
 	 *
 	 * @param oldKey the old key
 	 * @param newKey the new key
@@ -236,13 +236,14 @@ public interface PhTree<T> {
 		}
 		T remainder = handler.remainder(oldEntry);
 		if (Arrays.equals(oldKey, newKey)) {
-			put(oldKey, handler.merge(remainder));
+			put(newKey, handler.merge(remainder));
 			return true;
 		}
 		if (remainder == null) {
 			remove(oldKey);
 		} else {
-			put(oldKey, remainder);
+			// Some trees keep the key array of put(), but the caller may reuse oldKey.
+			put(oldKey.clone(), remainder);
 		}
 		put(newKey, handler.merge(get(newKey)));
 		return true;

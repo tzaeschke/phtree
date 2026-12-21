@@ -73,6 +73,8 @@ public class PhTreeMultiMapSF2<T> {
     private final double[] qMAX;
     private final ObjectPool<ArrayList<T>> pool = ObjectPool.create(10, () -> new ArrayList<>(DEFAULT_SIZE));
     private final MultiMapRelocateHandler<T> relocateHandler = new MultiMapRelocateHandler<>(pool);
+    /** Reused by update(), because relocate() does not keep a reference to the old key. */
+    private final long[] oldKeyBuffer;
     private int size = 0;
 
     protected PhTreeMultiMapSF2(int dim, PreProcessorRangeF pre) {
@@ -91,6 +93,7 @@ public class PhTreeMultiMapSF2<T> {
         Arrays.fill(qMIN, Double.NEGATIVE_INFINITY);
         qMAX = new double[dims];
         Arrays.fill(qMAX, Double.POSITIVE_INFINITY);
+        oldKeyBuffer = new long[tree.getDim()];
     }
 
     /**
@@ -349,7 +352,11 @@ public class PhTreeMultiMapSF2<T> {
      * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
      */
     public boolean update(double[] oldLower, double[] oldUpper, T value, double[] newLower, double[] newUpper) {
-        return relocateHandler.relocate(pht, pre(oldLower, oldUpper), pre(newLower, newUpper), value);
+        // Keys with a different length than the tree's dimension get their own array.
+        int len = oldLower.length * 2;
+        long[] lOld = len == oldKeyBuffer.length ? oldKeyBuffer : new long[len];
+        pre.pre(oldLower, oldUpper, lOld);
+        return relocateHandler.relocate(pht, lOld, pre(newLower, newUpper), value);
     }
 
     /**

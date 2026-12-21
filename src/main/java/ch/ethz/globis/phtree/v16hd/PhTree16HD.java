@@ -20,6 +20,8 @@ package ch.ethz.globis.phtree.v16hd;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.align8;
 import static ch.ethz.globis.phtree.PhTreeHelper.debugCheck;
+import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
+import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 import static ch.ethz.globis.phtree.PhTreeHelperHD.posInArrayHD;
 
 import java.util.ArrayList;
@@ -129,6 +131,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 
 	public PhTree16HD(int dim) {
 		dims = dim;
+		this.relocateHcBuf = BitsHD.newArray(dim);
         this.nodePool = ObjectPool.create(Node::new);
         this.uiPool = ObjectPool.create(UpdateInfo::new);
         this.bitPool = LongArrayPool.create();
@@ -355,14 +358,10 @@ public class PhTree16HD<T> implements PhTree<T> {
 
 	/** Reused by relocate() to avoid allocating them per call. Like the tree, these are not thread-safe. */
 	private final Node[] relocateStack = new Node[64];
-	private long[] relocateHcBuf;
+	private final long[] relocateHcBuf;
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
-		if (relocateHcBuf == null) {
-			relocateHcBuf = BitsHD.newArray(dims);
-		}
 		long[] hcBuf = relocateHcBuf;
 		Node[] stack = relocateStack;
 		int depth = 0;
@@ -380,7 +379,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 			if (o == null) {
 				return false;
 			}
-			T oldEntry = o == PhTreeHelper.NULL ? null : (T) o;
+			T oldEntry = unmaskNull(o);
 			if (!handler.canMove(oldEntry)) {
 				return false;
 			}
@@ -426,7 +425,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 				}
 				Object v = e.getValue();
 				if (!(v instanceof Node)) {
-					e.setValue(maskNull(handler.merge(v == PhTreeHelper.NULL ? null : (T) v)));
+					e.setValue(maskNull(handler.merge(unmaskNull(v))));
 					return true;
 				}
 				currentNode = (Node) v;
@@ -435,10 +434,6 @@ public class PhTree16HD<T> implements PhTree<T> {
 			// Do not keep nodes reachable.
 			Arrays.fill(stack, 0, depth, null);
 		}
-	}
-
-	private static Object maskNull(Object value) {
-		return value == null ? PhTreeHelper.NULL : value;
 	}
 
 	@Override
