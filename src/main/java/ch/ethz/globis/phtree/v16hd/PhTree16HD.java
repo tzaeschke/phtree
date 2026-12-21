@@ -20,13 +20,13 @@ package ch.ethz.globis.phtree.v16hd;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.align8;
 import static ch.ethz.globis.phtree.PhTreeHelper.debugCheck;
-import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
 import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 import static ch.ethz.globis.phtree.PhTreeHelperHD.posInArrayHD;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import ch.ethz.globis.phtree.PhDistance;
 import ch.ethz.globis.phtree.PhDistanceL;
@@ -390,13 +390,13 @@ public class PhTree16HD<T> implements PhTree<T> {
 
 		if (diffBits == 0 || remainder != null) {
 			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
-			entry.setValue(maskNull(diffBits == 0 ? handler.merge(remainder) : remainder));
+			entry.setValue(diffBits == 0 ? Objects.requireNonNull(handler.merge(remainder)) : remainder);
 			if (diffBits == 0) {
 				return true;
 			}
 		} else if (diffBits <= leaf.getPostLen()) {
 			// The new key falls into the slot of the old key: rewrite the key in place.
-			entry.set(entry.getKey(), newKey, maskNull(handler.merge(null)));
+			entry.set(entry.getKey(), newKey, Objects.requireNonNull(handler.merge(null)));
 			return true;
 		} else {
 			leaf.doIfMatching(oldKey, false, leafParent, null, this, hcBuf);
@@ -413,13 +413,13 @@ public class PhTree16HD<T> implements PhTree<T> {
 			if (e == null) {
 				// Not found: insert here. This also splits a conflicting entry if necessary.
 				// The node keeps the hc-position array, so it must not be the reused buffer.
-				currentNode.doInsertIfMatching(newKey, maskNull(handler.merge(null)), this,
+				currentNode.doInsertIfMatching(newKey, Objects.requireNonNull(handler.merge(null)), this,
 						BitsHD.newArray(dims));
 				return true;
 			}
 			Object v = e.getValue();
 			if (!(v instanceof Node)) {
-				e.setValue(maskNull(handler.merge(unmaskNull(v))));
+				e.setValue(Objects.requireNonNull(handler.merge(unmaskNull(v))));
 				return true;
 			}
 			currentNode = (Node) v;

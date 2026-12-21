@@ -349,7 +349,7 @@ public class PhTree13<T> implements PhTree<T> {
 
 		if (diffBits == 0 || remainder != null) {
 			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
-			T stay = diffBits == 0 ? handler.merge(remainder) : remainder;
+			T stay = diffBits == 0 ? Objects.requireNonNull(handler.merge(remainder)) : remainder;
 			leaf.<T>doCompute(oldKey, false, leafParent, this, (k, v) -> stay);
 			if (diffBits == 0) {
 				return true;
@@ -357,7 +357,7 @@ public class PhTree13<T> implements PhTree<T> {
 		} else if (diffBits <= leaf.getPostLen()) {
 			// The new key falls into the slot of the old key: rewrite the key in place.
 			leaf.doIfMatching(oldKey, false, leafParent, newKey, null, this);
-			T merged = handler.merge(null);
+			T merged = Objects.requireNonNull(handler.merge(null));
 			leaf.<T>doCompute(newKey, false, leafParent, this, (k, v) -> merged);
 			return true;
 		} else {
@@ -369,7 +369,7 @@ public class PhTree13<T> implements PhTree<T> {
 			}
 		}
 
-		BiFunction<long[], T, T> mergeFn = (k, v) -> handler.merge(v);
+		BiFunction<long[], T, T> mergeFn = (k, v) -> Objects.requireNonNull(handler.merge(v));
 		Node parent = insertParent;
 		o = insertNode;
 		while (o instanceof Node) {

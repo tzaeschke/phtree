@@ -21,6 +21,7 @@ package ch.ethz.globis.phtree;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -227,6 +228,7 @@ public interface PhTree<T> {
 	 * @param handler decides what moves and how it merges with an entry at the new key
 	 * @return {@code true} if something moved, {@code false} if the old key does not exist or the
 	 * handler aborted
+	 * @throws NullPointerException if the handler's {@code merge()} returns {@code null}
 	 */
 	default boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
 		// Uses only basic operations because not all versions support compute().
@@ -236,7 +238,7 @@ public interface PhTree<T> {
 		}
 		T remainder = handler.remainder(oldEntry);
 		if (Arrays.equals(oldKey, newKey)) {
-			put(newKey, handler.merge(remainder));
+			put(newKey, Objects.requireNonNull(handler.merge(remainder)));
 			return true;
 		}
 		if (remainder == null) {
@@ -245,7 +247,7 @@ public interface PhTree<T> {
 			// Some trees keep the key array of put(), but the caller may reuse oldKey.
 			put(oldKey.clone(), remainder);
 		}
-		put(newKey, handler.merge(get(newKey)));
+		put(newKey, Objects.requireNonNull(handler.merge(get(newKey))));
 		return true;
 	}
 
