@@ -101,7 +101,6 @@ public class PhTree16<T> implements PhTree<T> {
 	
 	static final int DEPTH_64 = 64;
 	
-
 	private final int maxLeafN;// = 100;//10;//340;
 	/** Max number of keys in inner page (there can be max+1 page-refs) */
 	private final int maxInnerN;// = 100;//11;//509;
@@ -124,7 +123,7 @@ public class PhTree16<T> implements PhTree<T> {
 	public PhTree16(int dim) {
 		dims = dim;
 		this.nodePool = ObjectPool.create(Node::new);
-	        this.bitPool = LongArrayPool.create();
+        this.bitPool = LongArrayPool.create();
         this.bstPool = BSTPool.create();
 		debugCheck();
 

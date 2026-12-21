@@ -105,8 +105,6 @@ public class PhTree13<T> implements PhTree<T> {
 	
 	static final int DEPTH_64 = 64;
 	
-
-
 	//Dimension. This is the number of attributes of an entity.
 	private final int dims;
 
