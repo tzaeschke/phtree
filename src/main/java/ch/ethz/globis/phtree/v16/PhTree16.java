@@ -1,6 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -341,6 +341,66 @@ public class PhTree16<T> implements PhTree<T> {
 		}		
 		uiPool.offer(ui);
 		return (T) value;
+	}
+
+	@Override
+	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
+		int diffBits = Node.calcConflictingBits(oldKey, newKey);
+		// Find the old entry. Remember the last two nodes on the path, and the lowest node that
+		// contains both keys (with its parent): the new key is inserted from there, which avoids a
+		// second traversal from the root. The root always qualifies because it covers all 64 bits.
+		Node leaf = null, leafParent = null, grandParent = null, insertNode = null, insertParent = null;
+		BSTEntry entry = null;
+		Object o = getRoot();
+		while (o instanceof Node) {
+			grandParent = leafParent;
+			leafParent = leaf;
+			leaf = (Node) o;
+			if (leaf.getPostLen() + 1 >= diffBits) {
+				insertNode = leaf;
+				insertParent = leafParent;
+			}
+			entry = leaf.getEntry(posInArray(oldKey, leaf.getPostLen()), oldKey);
+			o = entry == null ? null : entry.getValue();
+		}
+		if (o == null) {
+			return false;
+		}
+		T oldEntry = unmaskNull(o);
+		if (!handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
+
+		if (diffBits == 0 || remainder != null) {
+			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
+			entry.setValue(diffBits == 0 ? Objects.requireNonNull(handler.merge(remainder)) : remainder);
+			if (diffBits == 0) {
+				return true;
+			}
+		} else if (diffBits <= leaf.getPostLen()) {
+			// The new key falls into the slot of the old key: rewrite the key in place.
+			entry.set(entry.getKey(), newKey, Objects.requireNonNull(handler.merge(null)));
+			return true;
+		} else {
+			leaf.doIfMatching(oldKey, false, leafParent, null, this);
+			// The leaf may have been merged into its parent, except if it is the root.
+			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
+				insertNode = leafParent;
+				insertParent = grandParent;
+			}
+		}
+
+		BiFunction<long[], T, T> mergeFn = (k, v) -> Objects.requireNonNull(handler.merge(v));
+		Node parent = insertParent;
+		o = insertNode;
+		while (o instanceof Node) {
+			Node currentNode = (Node) o;
+			o = currentNode.computeEntry(posInArray(newKey, currentNode.getPostLen()), newKey, parent, this,
+					true, mergeFn);
+			parent = currentNode;
+		}
+		return true;
 	}
 
 

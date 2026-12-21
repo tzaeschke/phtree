@@ -72,6 +72,9 @@ public class PhTreeMultiMapSF2<T> {
     private final double[] qMIN;
     private final double[] qMAX;
     private final ObjectPool<ArrayList<T>> pool = ObjectPool.create(10, () -> new ArrayList<>(DEFAULT_SIZE));
+    private final MultiMapRelocateHandler<T> relocateHandler = new MultiMapRelocateHandler<>(pool);
+    /** Reused by update(), because relocate() does not keep a reference to the old key. */
+    private final long[] oldKeyBuffer;
     private int size = 0;
 
     protected PhTreeMultiMapSF2(int dim, PreProcessorRangeF pre) {
@@ -90,6 +93,7 @@ public class PhTreeMultiMapSF2<T> {
         Arrays.fill(qMIN, Double.NEGATIVE_INFINITY);
         qMAX = new double[dims];
         Arrays.fill(qMAX, Double.POSITIVE_INFINITY);
+        oldKeyBuffer = new long[tree.getDim()];
     }
 
     /**
@@ -337,24 +341,22 @@ public class PhTreeMultiMapSF2<T> {
     }
 
     /**
-     * Update the key of an entry. Update may fail if the old key does not exist, or
-     * if the new key already exists.
+     * Move a value from one key to another. Other values stored at the old key stay there,
+     * and the value is added to any values that are already stored at the new key.
      *
      * @param oldLower old lower left corner
      * @param oldUpper old upper right corner
      * @param value    value
      * @param newLower new lower left corner
      * @param newUpper new upper right corner
-     * @return the value (can be {@code null}) associated with the updated key if
-     * the key could be updated, otherwise {@code null}.
+     * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
      */
     public boolean update(double[] oldLower, double[] oldUpper, T value, double[] newLower, double[] newUpper) {
-        // TODO OPTIMIZE
-        if (remove(oldLower, oldUpper, value)) {
-            put(newLower, newUpper, value);
-            return true;
-        }
-        return false;
+        // Keys with a different length than the tree's dimension get their own array.
+        int len = oldLower.length * 2;
+        long[] lOld = len == oldKeyBuffer.length ? oldKeyBuffer : new long[len];
+        pre.pre(oldLower, oldUpper, lOld);
+        return relocateHandler.relocate(pht, lOld, pre(newLower, newUpper), value);
     }
 
     /**

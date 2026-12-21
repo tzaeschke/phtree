@@ -195,7 +195,7 @@ public class Node {
      * @return the position of the most significant conflicting bit (starting with 1) or
      * 0 in case of no conflicts.
      */
-    private static int calcConflictingBits(long[] v1, long[] v2, long mask) {
+    static int calcConflictingBits(long[] v1, long[] v2, long mask) {
 		//long mask = (1l<<node.getPostLen()) - 1l; // e.g. (0-->0), (1-->1), (8-->127=0x01111111)
      	//write all differences to diff, we just check diff afterwards
 		long diff = 0;
@@ -659,7 +659,7 @@ public class Node {
 	}
 	
 	
-	private BSTEntry getEntry(long[] hcPos, long[] keyToMatch) {
+	BSTEntry getEntry(long[] hcPos, long[] keyToMatch) {
 		BSTEntry be = bstGet(hcPos);
 		if (be == null) {
 			return null;

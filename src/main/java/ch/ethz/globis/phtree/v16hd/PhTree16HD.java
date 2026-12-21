@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -20,11 +20,13 @@ package ch.ethz.globis.phtree.v16hd;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.align8;
 import static ch.ethz.globis.phtree.PhTreeHelper.debugCheck;
+import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 import static ch.ethz.globis.phtree.PhTreeHelperHD.posInArrayHD;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import ch.ethz.globis.phtree.PhDistance;
 import ch.ethz.globis.phtree.PhDistanceL;
@@ -129,6 +131,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 
 	public PhTree16HD(int dim) {
 		dims = dim;
+		this.relocateHcBuf = BitsHD.newArray(dim);
         this.nodePool = ObjectPool.create(Node::new);
         this.uiPool = ObjectPool.create(UpdateInfo::new);
         this.bitPool = LongArrayPool.create();
@@ -351,6 +354,76 @@ public class PhTree16HD<T> implements PhTree<T> {
 		}		
 		uiPool.offer(ui);
 		return (T) value;
+	}
+
+	/** Reused by relocate() to avoid allocating it per call. Like the tree, this is not thread-safe. */
+	private final long[] relocateHcBuf;
+
+	@Override
+	public boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
+		long[] hcBuf = relocateHcBuf;
+		int diffBits = Node.calcConflictingBits(oldKey, newKey, -1L);
+		// Find the old entry. Remember the leaf, its parent, and the lowest node that contains both
+		// keys: the new key is searched from there, which avoids a second traversal from the root.
+		// The root always qualifies because it covers all 64 bits.
+		Node leaf = null, leafParent = null, insertNode = null;
+		BSTEntry entry = null;
+		Object o = getRoot();
+		while (o instanceof Node) {
+			leafParent = leaf;
+			leaf = (Node) o;
+			if (leaf.getPostLen() + 1 >= diffBits) {
+				insertNode = leaf;
+			}
+			posInArrayHD(oldKey, leaf.getPostLen(), hcBuf);
+			entry = leaf.getEntry(hcBuf, oldKey);
+			o = entry == null ? null : entry.getValue();
+		}
+		if (o == null) {
+			return false;
+		}
+		T oldEntry = unmaskNull(o);
+		if (!handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
+
+		if (diffBits == 0 || remainder != null) {
+			// Same key: store the merged entry. Otherwise keep the remainder at the old key.
+			entry.setValue(diffBits == 0 ? Objects.requireNonNull(handler.merge(remainder)) : remainder);
+			if (diffBits == 0) {
+				return true;
+			}
+		} else if (diffBits <= leaf.getPostLen()) {
+			// The new key falls into the slot of the old key: rewrite the key in place.
+			entry.set(entry.getKey(), newKey, Objects.requireNonNull(handler.merge(null)));
+			return true;
+		} else {
+			leaf.doIfMatching(oldKey, false, leafParent, null, this, hcBuf);
+			// The leaf may have been merged into its parent, except if it is the root.
+			if (insertNode == leaf && leaf.getEntryCount() == 0 && leafParent != null) {
+				insertNode = leafParent;
+			}
+		}
+
+		Node currentNode = insertNode;
+		while (true) {
+			posInArrayHD(newKey, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, newKey);
+			if (e == null) {
+				// Not found: insert here. This also splits a conflicting entry if necessary.
+				// The node keeps the hc-position array, so it must not be the reused buffer.
+				currentNode.doInsertIfMatching(newKey, Objects.requireNonNull(handler.merge(null)), this,
+						BitsHD.newArray(dims));
+				return true;
+			}
+			Object v = e.getValue();
+			if (!(v instanceof Node)) {
+				e.setValue(Objects.requireNonNull(handler.merge(unmaskNull(v))));
+				return true;
+			}
+			currentNode = (Node) v;
+		}
 	}
 
 	@Override

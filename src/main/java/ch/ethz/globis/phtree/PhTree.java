@@ -1,6 +1,6 @@
 /*
  * Copyright 2011-2016 ETH Zurich. All Rights Reserved.
- * Copyright 2016-2018 Tilmann Zäschke. All Rights Reserved.
+ * Copyright 2016-2026 Tilmann Zäschke. All Rights Reserved.
  * Copyright 2019 Improbable Worlds Limited. All rights reserved.
  *
  * This file is part of the PH-Tree project.
@@ -19,7 +19,9 @@
  */
 package ch.ethz.globis.phtree;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -184,6 +186,70 @@ public interface PhTree<T> {
 	 * updated, otherwise {@code null}.
 	 */
 	T update(long[] oldKey, long[] newKey);
+
+	/**
+	 * Callbacks for {@link #relocate(long[], long[], RelocateHandler)}. They decide which part of
+	 * the entry at the old key moves and how it combines with the entry at the new key, for example
+	 * to move a single value out of a multimap's collection. If {@link #canMove(Object)} returns
+	 * {@code true}, {@link #remainder(Object)} and then {@link #merge(Object)} are each called once.
+	 *
+	 * @param <T> value type of the tree
+	 */
+	interface RelocateHandler<T> {
+		/**
+		 * @param oldEntry the entry at the old key
+		 * @return {@code false} to abort without changing the tree
+		 */
+		default boolean canMove(T oldEntry) {
+			return true;
+		}
+
+		/**
+		 * @param oldEntry the entry at the old key
+		 * @return the entry that stays at the old key, or {@code null} to remove the old key
+		 */
+		T remainder(T oldEntry);
+
+		/**
+		 * @param newEntry the entry at the new key, or {@code null} if there is none
+		 * @return the entry to store at the new key, never {@code null}
+		 */
+		T merge(T newEntry);
+	}
+
+	/**
+	 * Move all or part of an entry to another key, as decided by the handler.
+	 * Implementations may override this to avoid traversing the tree twice.
+	 * The handler must not modify this tree. The tree may keep a reference to {@code newKey},
+	 * so do not change that array afterwards. It does not keep a reference to {@code oldKey}.
+	 *
+	 * @param oldKey the old key
+	 * @param newKey the new key
+	 * @param handler decides what moves and how it merges with an entry at the new key
+	 * @return {@code true} if something moved, {@code false} if the old key does not exist or the
+	 * handler aborted
+	 * @throws NullPointerException if the handler's {@code merge()} returns {@code null}
+	 */
+	default boolean relocate(long[] oldKey, long[] newKey, RelocateHandler<T> handler) {
+		// Uses only basic operations because not all versions support compute().
+		T oldEntry = get(oldKey);
+		if ((oldEntry == null && !contains(oldKey)) || !handler.canMove(oldEntry)) {
+			return false;
+		}
+		T remainder = handler.remainder(oldEntry);
+		if (Arrays.equals(oldKey, newKey)) {
+			put(newKey, Objects.requireNonNull(handler.merge(remainder)));
+			return true;
+		}
+		if (remainder == null) {
+			remove(oldKey);
+		} else {
+			// Some trees keep the key array of put(), but the caller may reuse oldKey.
+			put(oldKey.clone(), remainder);
+		}
+		put(newKey, Objects.requireNonNull(handler.merge(get(newKey))));
+		return true;
+	}
 
 	/**
 	 * Same as {@link #query(long[], long[])}, except that it returns a list

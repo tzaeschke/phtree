@@ -2,8 +2,20 @@
 
 ## Unreleased
 
-- Added `PhTreeMultiMapSolidF2`, a multimap for solids(boxes). 
-  It is called `F2` because it is analogous to `PhTreeMultimapF2` 
+TODO Fix array too large problem
+TODO Fix update() size() problem
+TODO add compute to 16HD -> Improve relocate()?
+TODO Multimaps don't work on v16hd (dim > 60, or > 30 for SF2): their put() needs compute()
+TODO Fix key length in TestMultiMapF2.testCRUD and TestMultiMapSolidF2.testCRUD (2D multimap, 3D keys),
+ -> then remove the key-length fallback in the multimaps' update()
+TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
+ -> Should avoid a lot of conversion.
+
+- Added `PhTree.relocate()` to move all or part of an entry to another key with a single traversal
+  (PH-Tree v13, v16 and v16hd). `PhTreeMultiMapF2.update()` and `PhTreeMultiMapSF2.update()` now use it.
+  [#46](https://github.com/tzaeschke/phtree/issues/46)
+- Added `PhTreeMultiMapSF2`, a multimap for solids (boxes).
+  It is called `SF2` because it is analogous to `PhTreeMultiMapF2`.
   [#45](https://github.com/tzaeschke/phtree/pull/45)
 
 ## 2.8.2 - 2025-02-02

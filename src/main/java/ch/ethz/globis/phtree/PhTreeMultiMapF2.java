@@ -55,16 +55,21 @@ public class PhTreeMultiMapF2<T> {
     private final PhTree<Object> pht;
     private final PreProcessorPointF pre;
     private final ObjectPool<ArrayList<T>> pool = ObjectPool.create(10, () -> new ArrayList<>(DEFAULT_SIZE));
+    private final MultiMapRelocateHandler<T> relocateHandler = new MultiMapRelocateHandler<>(pool);
+    /** Reused by update(), because relocate() does not keep a reference to the old key. */
+    private final long[] oldKeyBuffer;
     private int size = 0;
 
     protected PhTreeMultiMapF2(int dim, PreProcessorPointF pre) {
         this.pht = PhTree.create(dim);
         this.pre = pre;
+        this.oldKeyBuffer = new long[dim];
     }
 
     protected PhTreeMultiMapF2(PhTree<Object> tree) {
         this.pht = tree;
         this.pre = new PreProcessorPointF.IEEE();
+        this.oldKeyBuffer = new long[tree.getDim()];
     }
 
     /**
@@ -303,22 +308,19 @@ public class PhTreeMultiMapF2<T> {
     }
 
     /**
-     * Update the key of an entry. Update may fail if the old key does not exist, or
-     * if the new key already exists.
+     * Move a value from one key to another. Other values stored at the old key stay there,
+     * and the value is added to any values that are already stored at the new key.
      *
      * @param oldKey old key
      * @param value  value
      * @param newKey new key
-     * @return the value (can be {@code null}) associated with the updated key if
-     * the key could be updated, otherwise {@code null}.
+     * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
      */
     public boolean update(double[] oldKey, T value, double[] newKey) {
-        // TODO OPTIMIZE
-        if (remove(oldKey, value)) {
-            put(newKey, value);
-            return true;
-        }
-        return false;
+        // Keys with a different length than the tree's dimension get their own array.
+        long[] lOld = oldKey.length == oldKeyBuffer.length ? oldKeyBuffer : new long[oldKey.length];
+        pre.pre(oldKey, lOld);
+        return relocateHandler.relocate(pht, lOld, pre(newKey), value);
     }
 
     /**
