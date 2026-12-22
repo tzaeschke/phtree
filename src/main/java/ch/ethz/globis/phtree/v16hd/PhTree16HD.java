@@ -411,35 +411,30 @@ public class PhTree16HD<T> implements PhTree<T> {
 		}
 	}
 
+	@SuppressWarnings("unchecked")
 	@Override
 	public T putIfAbsent(long[] key, T value) {
-		long[] hcBuf = BitsHD.newArray(dims);
-		if (getRoot() == null) {
-			insertRoot(key, maskNull(value), hcBuf);
-			return null;
-		}
-
-		Node currentNode = getRoot();
-		while (true) {
-			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
-			BSTEntry e = currentNode.getEntry(hcBuf, key);
-			if (e == null) {
-				// The node keeps the hc-position array, so it must not be the reused buffer.
-				currentNode.doInsertIfMatching(key, maskNull(value), this, BitsHD.newArray(dims));
-				return null;
-			}
-			Object v = e.getValue();
-			if (!(v instanceof Node)) {
-				return unmaskNull(v);
-			}
-			currentNode = (Node) v;
-		}
+		Object[] oldValue = new Object[1];
+		compute(key, (k, v) -> {
+			oldValue[0] = v;
+			// Returning null would remove the entry, so a null value has to be returned masked.
+			return v != null ? v : (T) maskNull(value);
+		});
+		return (T) oldValue[0];
 	}
 
 	@Override
 	public boolean remove(long[] key, T value) {
+		if (value == null) {
+			// computeIfPresent() ignores null values.
+			boolean exists = get(key) == null && contains(key);
+			if (exists) {
+				remove(key);
+			}
+			return exists;
+		}
 		boolean[] removed = new boolean[1];
-		computeIfPresent(key, (k, v) -> (removed[0] = Objects.equals(v, value)) ? null : v);
+		computeIfPresent(key, (k, v) -> (removed[0] = value.equals(v)) ? null : v);
 		return removed[0];
 	}
 
@@ -500,8 +495,10 @@ public class PhTree16HD<T> implements PhTree<T> {
 	/**
 	 * Shared implementation of the compute methods.
 	 * @param key the key
-	 * @param ifAbsent whether to call the function if the key does not exist
-	 * @param ifPresent whether to call the function if the key exists
+	 * @param ifAbsent whether to call the function if the key does not exist or its value is
+	 *                 {@code null}
+	 * @param ifPresent whether to call the function if the key has a value other than {@code null}.
+	 *                  If {@code false}, the function cannot remove an entry.
 	 * @param fn the function. Its second argument is the current value, or {@code null} if the key
 	 *           does not exist. If it returns {@code null}, the entry is removed or not created.
 	 * @return the new value, or the current value if the function was not called
@@ -527,8 +524,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 				T newValue = ifAbsent ? fn.apply(key, null) : null;
 				if (newValue != null) {
 					// This also splits a conflicting entry if necessary.
-					// The node keeps the hc-position array, so it must not be the reused buffer.
-					currentNode.doInsertIfMatching(key, newValue, this, BitsHD.newArray(dims));
+					currentNode.doInsertIfMatching(key, newValue, this, hcBuf);
 				}
 				return newValue;
 			}
@@ -539,15 +535,16 @@ public class PhTree16HD<T> implements PhTree<T> {
 				continue;
 			}
 			T oldValue = unmaskNull(v);
-			if (!ifPresent) {
+			// Like in java.util.Map, computeIfAbsent() and computeIfPresent() treat a null value as absent.
+			if (oldValue != null ? !ifPresent : !ifAbsent) {
 				return oldValue;
 			}
 			T newValue = fn.apply(key, oldValue);
-			if (newValue == null) {
+			if (newValue != null) {
+				e.setValue(newValue);
+			} else if (ifPresent) {
 				// This also merges the node into its parent if necessary.
 				currentNode.doIfMatching(key, false, parentNode, null, 0, this, hcBuf);
-			} else {
-				e.setValue(newValue);
 			}
 			return newValue;
 		}
