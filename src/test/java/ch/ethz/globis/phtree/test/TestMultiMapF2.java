@@ -716,20 +716,23 @@ public class TestMultiMapF2 {
     }
 
     @Test
-    public void testGetReturnsCopy() {
+    public void testGetReturnsImmutableList() {
         PhTreeMultiMapF2<Integer> ind = newTree(2);
         double[] key = {1, 2};
-        double[] key2 = {3, 4};
+        assertFalse(ind.get(key).iterator().hasNext());
         ind.put(key, 1);
+        checkImmutable(ind.get(key), 1);
         ind.put(key, 2);
-        Iterable<Integer> values = ind.get(key);
-        // This releases the internal list ...
-        assertTrue(ind.remove(key, 1));
-        // ... and this reuses it.
-        ind.put(key2, 8);
-        ind.put(key2, 9);
-        assertEquals(Arrays.asList(1, 2), values);
-        assertEquals(Collections.singletonList(2), ind.get(key));
+        checkImmutable(ind.get(key), 1, 2);
+        assertEquals(2, ind.size());
+    }
+
+    private void checkImmutable(Iterable<Integer> values, Integer... expected) {
+        assertEquals(Arrays.asList(expected), values);
+        Iterator<Integer> it = values.iterator();
+        it.next();
+        assertThrows(UnsupportedOperationException.class, it::remove);
+        assertEquals(Arrays.asList(expected), values);
     }
 
     @Test

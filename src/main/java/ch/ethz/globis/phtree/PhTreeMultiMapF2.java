@@ -662,7 +662,7 @@ public class PhTreeMultiMapF2<T> {
      *
      * @param <T> value type
      */
-    public static class PhExtentSF<T> extends PhIteratorF<T> {
+    public static class PhExtentF<T> extends PhIteratorF<T> {
         private final PhExtent<Object> iter;
 
         protected PhExtentF(PhExtent<Object> iter, int dims, PreProcessorPointF pre) {

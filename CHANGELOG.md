@@ -46,9 +46,11 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
 - Fixed `queryAll()` in `PhTreeMultiMapF2`: it failed without a filter, and the maximum result count limited
   the number of keys instead of the number of values.
   Fixed `queryAll(min, max)` in `PhTreeF` and `PhTreeMultiMapF2`: it ignored the preprocessor.
-  Fixed `queryAll()` ignoring the filter (PH-Tree v13 and v13SP) and always failing in `PhTreeMultiMapF`.
-  `get()` in `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now returns a copy instead of an internal list that
-  could change later.
+  Fixed `queryAll()` with a filter: it ignored the filter (PH-Tree v13 and v13SP) or the query window (v16 and
+  v16hd).
+  Fixed `PhTreeMultiMapF`: `queryAll()` always failed, iterators failed with the preprocessors `Multiply` and
+  `ExponentPP`, and `nextEntryReuse()` did not set the ID.
+  `get()` in `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now returns an immutable list.
   [#55](https://github.com/tzaeschke/phtree/pull/55)
 
 ## 2.8.2 - 2025-02-02

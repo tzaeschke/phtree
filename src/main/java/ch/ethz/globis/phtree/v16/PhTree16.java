@@ -728,12 +728,6 @@ public class PhTree16<T> implements PhTree<T> {
 //			mapper = (PhMapper<T, R>) PhMapper.PVENTRY();
 //		}
 		
-		if (filter == null) {
-			PhFilterWindow wf = new PhFilterWindow();
-			wf.set(min, max);
-			filter = wf;
-		}
-		
 		PhResultList<T, R> list = new PhResultList.MappingResultList<>(filter, mapper,
 				() -> new PhEntry<>(new long[dims], null));
 		

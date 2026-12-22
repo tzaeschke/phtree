@@ -32,6 +32,7 @@ import ch.ethz.globis.phtree.PhTreeMultiMapF.PhIteratorMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhKnnQueryMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhQueryMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhRangeQueryMMF;
+import ch.ethz.globis.phtree.pre.ExponentPP;
 import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
@@ -428,6 +429,42 @@ public class TestMultiMapF {
             assertTrue(ids.add(e.getId()));
         }
         assertEquals(5, idx.queryAll(min, max, 5, null, e -> e).size());
+    }
+
+    @Test
+    public void testIterators() {
+        testIterators(new PreProcessorPointF.IEEE());
+        testIterators(new PreProcessorPointF.Multiply(1000));
+        testIterators(new ExponentPP(new double[]{10, 20}));
+    }
+
+    private void testIterators(PreProcessorPointF pre) {
+        PhTreeMultiMapF<Integer> idx = PhTreeMultiMapF.create(2, pre);
+        for (int i = 0; i < 100; i++) {
+            idx.put(new double[]{i, i + 0.5}, 1000 + i, i);
+        }
+        double[] min = {0, 0};
+        double[] max = {100, 100};
+        checkEntries(idx.queryExtent(), idx.queryExtent());
+        checkEntries(idx.query(min, max), idx.query(min, max));
+        checkEntries(idx.nearestNeighbour(100, 0, 0), idx.nearestNeighbour(100, 0, 0));
+    }
+
+    private void checkEntries(PhIteratorMMF<Integer> it, PhIteratorMMF<Integer> itReuse) {
+        int n = 0;
+        while (it.hasNext()) {
+            checkEntry(it.nextEntry());
+            checkEntry(itReuse.nextEntryReuse());
+            n++;
+        }
+        assertFalse(itReuse.hasNext());
+        assertEquals(100, n);
+    }
+
+    private void checkEntry(PhEntryMMF<Integer> e) {
+        int i = e.getValue();
+        assertArrayEquals(new double[]{i, i + 0.5}, e.getKey(), 1e-9);
+        assertEquals(1000 + i, e.getId());
     }
 
     private List<double[]> toList(PhRangeQueryMMF<?> q) {

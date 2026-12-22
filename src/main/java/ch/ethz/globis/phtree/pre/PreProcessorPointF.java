@@ -22,8 +22,9 @@ public interface PreProcessorPointF {
 	
 	
 	/**
-	 * @param pre pre-processed data (input)
-	 * @param post post-processed data (output, must be non-null and same size as input array)
+	 * @param pre pre-processed data (input). This array may be longer than the output array, additional values
+	 *            must be ignored.
+	 * @param post post-processed data (output, must be non-null)
 	 */
 	public void post(long[] pre, double[] post);
 	
@@ -102,7 +103,7 @@ public interface PreProcessorPointF {
 
 		@Override
 		public void post(long[] pre, double[] post) {
-			for (int d=0; d<pre.length; d++) {
+			for (int d=0; d<post.length; d++) {
 				post[d] = pre[d] * postMult;
 			}
 		}

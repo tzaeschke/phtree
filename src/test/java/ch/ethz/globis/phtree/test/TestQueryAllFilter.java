@@ -20,6 +20,8 @@ package ch.ethz.globis.phtree.test;
 import ch.ethz.globis.phtree.*;
 import ch.ethz.globis.phtree.v13.PhTree13;
 import ch.ethz.globis.phtree.v13SynchedPool.PhTree13SP;
+import ch.ethz.globis.phtree.v16.PhTree16;
+import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 import org.junit.Test;
 
 import java.util.*;
@@ -40,6 +42,16 @@ public class TestQueryAllFilter {
     @Test
     public void testPhTree13SP() {
         run(PhTree13SP::new, 1, 2, 3, 7);
+    }
+
+    @Test
+    public void testPhTree16() {
+        run(PhTree16::new, 1, 2, 3, 7, 9);
+    }
+
+    @Test
+    public void testPhTree16HD() {
+        run(PhTree16HD::new, 1, 2, 3, 7, 65);
     }
 
     private void run(IntFunction<PhTree<Integer>> factory, int... dims) {

@@ -20,7 +20,6 @@
  */
 package ch.ethz.globis.phtree;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -279,6 +278,7 @@ public class PhTreeMultiMapF<T> {
         public PhEntryMMF<T> nextEntryReuse() {
             PhEntry<T> e = iter.nextEntryReuse();
             pre.post(e.getKey(), buffer.getKey());
+            buffer.id = e.getKey()[dims];
             buffer.setValue(e.getValue());
             return buffer;
         }
@@ -543,7 +543,7 @@ public class PhTreeMultiMapF<T> {
             // The last dimension contains the id
             int dims = e.getKey().length - 1;
             double[] key = new double[dims];
-            pre.post(Arrays.copyOf(e.getKey(), dims), key);
+            pre.post(e.getKey(), key);
             return new PhEntryMMF<>(key, e.getKey()[dims], e.getValue());
         });
     }
