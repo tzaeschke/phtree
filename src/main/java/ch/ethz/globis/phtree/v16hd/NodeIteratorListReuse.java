@@ -21,7 +21,6 @@ package ch.ethz.globis.phtree.v16hd;
 import java.util.List;
 
 import ch.ethz.globis.phtree.PhEntry;
-import ch.ethz.globis.phtree.PhFilterWindow;
 import ch.ethz.globis.phtree.util.Refs;
 import ch.ethz.globis.phtree.v16hd.Node.BSTEntry;
 import ch.ethz.globis.phtree.v16hd.bst.BSTIteratorMask;
@@ -68,7 +67,6 @@ public class NodeIteratorListReuse<T, R> {
 	private int maxResults;
 	private long[] rangeMin;
 	private long[] rangeMax;
-	private final PhFilterWindow window = new PhFilterWindow();
 
 	private final PhIteratorStack pool;
 	
@@ -93,8 +91,7 @@ public class NodeIteratorListReuse<T, R> {
 
 		
 		private void checkAndRunSubnode(Node sub, long[] subPrefix) {
-			int bitsToIgnore = sub.getPostLen() + 1;
-			if (window.isValid(bitsToIgnore, subPrefix) && results.phIsPrefixValid(subPrefix, bitsToIgnore)) {
+			if (results.phIsPrefixValid(subPrefix, sub.getPostLen()+1)) {
 				run(sub, subPrefix);
 			}
 		}
@@ -102,9 +99,7 @@ public class NodeIteratorListReuse<T, R> {
 
 		@SuppressWarnings("unchecked")
 		private void readValue(BSTEntry candidate) {
-			if (!window.isValid(candidate.getKdKey())) {
-				return;
-			}
+			//TODO avoid getting/assigning element? -> Most entries fail!
 			PhEntry<T> result = results.phGetTempEntry();
 			result.setKeyInternal(candidate.getKdKey());
 			result.setValueInternal((T) candidate.getValue());
@@ -223,7 +218,6 @@ public class NodeIteratorListReuse<T, R> {
 		results.clear();
 		this.rangeMin = rangeMin;
 		this.rangeMax = rangeMax;
-		this.window.set(rangeMin, rangeMax);
 		this.maxResults = maxResults;
 		run(node, null);
 		return results;

@@ -14,6 +14,7 @@ import ch.ethz.globis.phtree.PhFilter;
 import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.nv.PhTreeNV.PhIteratorNV;
 import ch.ethz.globis.phtree.pre.PreProcessorRangeF;
+import ch.ethz.globis.phtree.util.PhMapperK;
 import ch.ethz.globis.phtree.util.PhMapperKey;
 
 /**
@@ -331,12 +332,8 @@ public class PhTreeNVSolidF implements Iterable<PhTreeNVSolidF.PHREntry> {
 	 * @return List of query results
 	 */
 	public List<PHREntry> queryIntersectAll(double[] lower, double[] upper) {
-		return queryIntersectAll(lower, upper, Integer.MAX_VALUE, null, point -> {
-			double[] lo = new double[DIM];
-			double[] up = new double[DIM];
-			pre.post(point, lo, up);
-			return new PHREntry(lo, up);
-		});
+		return queryIntersectAll(lower, upper, Integer.MAX_VALUE, null,
+				point -> new PHREntry(PhMapperK.toDouble(point)));
 	}
 
 	public <R> List<R> queryIntersectAll(double[] lower, double[] upper, int maxResults, 

@@ -29,6 +29,7 @@ import ch.ethz.globis.phtree.PhTree.PhQuery;
 import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.util.PhIteratorBase;
 import ch.ethz.globis.phtree.util.PhMapper;
+import ch.ethz.globis.phtree.util.PhMapperK;
 import ch.ethz.globis.phtree.util.PhTreeStats;
 
 /**
@@ -507,7 +508,8 @@ public class PhTreeF<T> {
 	 * @return List of query results
 	 */
 	public List<PhEntryF<T>> queryAll(double[] min, double[] max) {
-		return queryAll(min, max, Integer.MAX_VALUE, null, e -> new PhEntryF<>(pre.post(e.getKey()), e.getValue()));
+		return queryAll(min, max, Integer.MAX_VALUE, null,
+				e -> new PhEntryF<>(PhMapperK.toDouble(e.getKey()), e.getValue()));
 	}
 
 	/**

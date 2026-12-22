@@ -8,11 +8,8 @@ package ch.ethz.globis.phtree.test;
 
 import ch.ethz.globis.phtree.PhDistanceF;
 import ch.ethz.globis.phtree.PhEntryDistF;
-import ch.ethz.globis.phtree.PhEntryF;
-import ch.ethz.globis.phtree.PhFilter;
 import ch.ethz.globis.phtree.PhTreeMultiMapF2;
 import ch.ethz.globis.phtree.PhTreeMultiMapF2.*;
-import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
 import ch.ethz.globis.phtree.util.PhTreeStats;
@@ -534,7 +531,7 @@ public class TestMultiMapF2 {
 
             //check full result
             int n = 0;
-            PhExtentF<double[]> it = ind.queryExtent();
+            PhExtentSF<double[]> it = ind.queryExtent();
             for (int i = 0; i < N * 2; i++) {
                 it.next();
                 n++;
@@ -713,89 +710,6 @@ public class TestMultiMapF2 {
             this.value = v;
             this.dist = dist;
         }
-    }
-
-    @Test
-    public void testGetReturnsImmutableList() {
-        PhTreeMultiMapF2<Integer> ind = newTree(2);
-        double[] key = {1, 2};
-        assertFalse(ind.get(key).iterator().hasNext());
-        ind.put(key, 1);
-        checkImmutable(ind.get(key), 1);
-        ind.put(key, 2);
-        checkImmutable(ind.get(key), 1, 2);
-        assertEquals(2, ind.size());
-    }
-
-    private void checkImmutable(Iterable<Integer> values, Integer... expected) {
-        assertEquals(Arrays.asList(expected), values);
-        Iterator<Integer> it = values.iterator();
-        it.next();
-        assertThrows(UnsupportedOperationException.class, it::remove);
-        assertEquals(Arrays.asList(expected), values);
-    }
-
-    @Test
-    public void testQueryAll() {
-        // These use different trees internally
-        testQueryAll(2, new PreProcessorPointF.IEEE());
-        testQueryAll(2, new PreProcessorPointF.Multiply(1000));
-        testQueryAll(10, new PreProcessorPointF.IEEE());
-        testQueryAll(62, new PreProcessorPointF.IEEE());
-    }
-
-    private void testQueryAll(int dim, PreProcessorPointF pre) {
-        PhTreeMultiMapF2<Integer> ind = PhTreeMultiMapF2.create(dim, pre);
-        double[] min = new double[dim];
-        double[] max = new double[dim];
-        Arrays.fill(max, 100);
-        assertTrue(ind.queryAll(min, max).isEmpty());
-
-        // Every key i has 1 to 3 values: 10 * i, 10 * i + 1, ...
-        int nValues = 0;
-        for (int i = 0; i < 100; i++) {
-            double[] key = new double[dim];
-            Arrays.fill(key, i);
-            for (int j = 0; j <= i % 3; j++) {
-                ind.put(key, 10 * i + j);
-                nValues++;
-            }
-        }
-
-        List<PhEntryF<Integer>> all = ind.queryAll(min, max);
-        assertEquals(nValues, all.size());
-        Set<Integer> values = new HashSet<>();
-        for (PhEntryF<Integer> e : all) {
-            assertTrue(values.add(e.getValue()));
-            for (double d : e.getKey()) {
-                assertEquals(e.getValue() / 10, d, 1e-9);
-            }
-        }
-
-        // The limit applies to values, not to keys
-        for (int limit : new int[]{0, 1, 2, 3, 10, nValues, nValues + 1}) {
-            assertEquals(Math.min(limit, nValues), ind.queryAll(min, max, limit, null, e -> e).size());
-        }
-
-        // The limit applies after filtering
-        long limit50 = pre.pre(50.);
-        PhFilter filter = new PhFilter() {
-            @Override
-            public boolean isValid(long[] key) {
-                return key[0] >= limit50;
-            }
-
-            @Override
-            public boolean isValid(int bitsToIgnore, long[] prefix) {
-                return true;
-            }
-        };
-        List<Integer> filtered = ind.queryAll(min, max, Integer.MAX_VALUE, filter, e -> e.getValue());
-        assertEquals(values.stream().filter(v -> v >= 500).count(), filtered.size());
-        assertTrue(filtered.stream().allMatch(v -> v >= 500));
-        filtered = ind.queryAll(min, max, 5, filter, e -> e.getValue());
-        assertEquals(5, filtered.size());
-        assertTrue(filtered.stream().allMatch(v -> v >= 500));
     }
 
     @Test

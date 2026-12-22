@@ -36,6 +36,7 @@ import ch.ethz.globis.phtree.PhDistanceL;
 import ch.ethz.globis.phtree.PhEntry;
 import ch.ethz.globis.phtree.PhFilter;
 import ch.ethz.globis.phtree.PhFilterDistance;
+import ch.ethz.globis.phtree.PhFilterWindow;
 import ch.ethz.globis.phtree.PhRangeQuery;
 import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.PhTreeConfig;
@@ -705,6 +706,12 @@ public class PhTree16HD<T> implements PhTree<T> {
 //		if (mapper == null) {
 //			mapper = (PhMapper<T, R>) PhMapper.PVENTRY();
 //		}
+		
+		if (filter == null) {
+			PhFilterWindow wf = new PhFilterWindow();
+			wf.set(min, max);
+			filter = wf;
+		}
 		
 		PhResultList<T, R> list = new PhResultList.MappingResultList<>(filter, mapper,
 				() -> new PhEntry<>(new long[dims], null));

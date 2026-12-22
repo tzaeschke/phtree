@@ -45,8 +45,8 @@ import java.util.function.Function;
  * process (or return) at most one existing pair or value. This does not affect query methods which will always return
  * all matching pairs.
  * <p>
- * This PhTreeMultiMapSF2 uses a different approach than PhTreeMultiMapF.
- * PhTreeMultiMapSF2 stores either directly a value per coordinate or, if more than one value needs to be stored,
+ * This PhTreeMultiMapF2 uses a different approach than PhTreeMultiMapF.
+ * PhTreeMultiMapF2 stores either directly a value per coordinate or, if more than one value needs to be stored,
  * a collection (list) of value at a given coordinate.
  *
  * @param <T> The value type of the tree
@@ -101,7 +101,7 @@ public class PhTreeMultiMapSF2<T> {
      *
      * @param dim number of dimensions
      * @param <T> value type of the tree
-     * @return PhTreeMultiMapSF2
+     * @return PhTreeMultiMapF2
      */
     public static <T> PhTreeMultiMapSF2<T> create(int dim) {
         return new PhTreeMultiMapSF2<>(dim, new PreProcessorRangeF.IEEE(dim));
@@ -114,7 +114,7 @@ public class PhTreeMultiMapSF2<T> {
      * @param dim number of dimensions
      * @param pre The preprocessor to be used
      * @param <T> value type of the tree
-     * @return PhTreeMultiMapSF2
+     * @return PhTreeMultiMapF2
      */
     public static <T> PhTreeMultiMapSF2<T> create(int dim, PreProcessorRangeF pre) {
         return new PhTreeMultiMapSF2<>(dim, pre);
@@ -179,17 +179,19 @@ public class PhTreeMultiMapSF2<T> {
     /**
      * @param lower lower left corner
      * @param upper upper right corner
-     * @return an immutable list of the values associated with the key, empty if the key was not found.
-     * The result is only valid until the next change to the tree.
+     * @return the value associated with the key or 'null' if the key was not found
      */
+    @SuppressWarnings("unchecked")
     public Iterable<T> get(double[] lower, double[] upper) {
         Object v = pht.get(pre(lower, upper));
         if (v instanceof ArrayList) {
-            return Collections.unmodifiableList(asList(v));
+            return (Iterable<T>) v;
         } else if (v == null) {
             return Collections.emptyList();
         }
-        return Collections.singletonList(asT(v));
+        ArrayList<T> list = new ArrayList<>(1);
+        list.add(asT(v));
+        return list;
     }
 
     /**
@@ -256,8 +258,8 @@ public class PhTreeMultiMapSF2<T> {
     /**
      * @return an iterator over all elements in the tree
      */
-    public PhExtentSF<T> queryExtent() {
-        return new PhExtentSF<>(pht.queryExtent(), dims, pre);
+    public PhExtentF<T> queryExtent() {
+        return new PhExtentF<>(pht.queryExtent(), dims, pre);
     }
 
     /**
@@ -660,10 +662,10 @@ public class PhTreeMultiMapSF2<T> {
      *
      * @param <T> value type
      */
-    public static class PhExtentSF<T> extends PhIteratorSF<T> {
+    public static class PhExtentF<T> extends PhIteratorSF<T> {
         private final PhExtent<Object> iter;
 
-        protected PhExtentSF(PhExtent<Object> iter, int dims, PreProcessorRangeF pre) {
+        protected PhExtentF(PhExtent<Object> iter, int dims, PreProcessorRangeF pre) {
             super(iter, dims, pre);
             this.iter = iter;
         }
@@ -674,7 +676,7 @@ public class PhTreeMultiMapSF2<T> {
          * @return this
          */
         @Override
-        public PhExtentSF<T> reset() {
+        public PhExtentF<T> reset() {
             iter.reset();
             super.reset();
             return this;

@@ -463,7 +463,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 //			mapper = (PhMapper<T, R>) PhMapper.PVENTRY();
 //		}
 
-		PhResultList<T, R> list = new PhResultList.MappingResultList<>(filter, mapper,
+		PhResultList<T, R> list = new PhResultList.MappingResultList<>(null, mapper,
 				() -> new PhEntry<T>(new long[dims], null));
 
 		NodeIteratorListReuse<T, R> it = new NodeIteratorListReuse<>(dims, list);
