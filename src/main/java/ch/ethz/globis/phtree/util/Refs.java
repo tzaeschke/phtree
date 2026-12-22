@@ -215,6 +215,9 @@ public class Refs {
 			copyRight(values, 0, dst, 0, pos);
 		}
 		copyRight(values, pos, dst, pos+1, requiredSize-1-pos);
+		if (dst != values) {
+			POOL.offer(values);
+		}
 		return dst;
 	}
 
@@ -244,6 +247,12 @@ public class Refs {
 			copyLeft(values, 0, dst, 0, pos);
 		}
 		copyLeft(values, pos+1, dst, pos, requiredSize-pos);
+		if (dst == values) {
+			// Do not keep a reference to the last entry, it moved to the left or was removed.
+			dst[requiredSize] = null;
+		} else {
+			POOL.offer(values);
+		}
 		return dst;
 	}
 	

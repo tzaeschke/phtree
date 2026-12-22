@@ -97,19 +97,30 @@ public class Node {
 		return new Node();
 	}
 
-	private void initNode(int infixLenClassic, int postLenClassic, int dims, PhTree13<?> tree) {
+	private void initNode(int infixLenClassic, int postLenClassic, int dims, int nEntries,
+			PhTree13<?> tree) {
 		this.infixLenStored = (byte) (infixLenClassic + 1);
 		this.postLenStored = (byte) (postLenClassic + 1);
 		this.entryCnt = 0;
 		this.isHC = false;
-		int size = calcArraySizeTotalBits(2, dims);
+		int size = calcArraySizeTotalBits(nEntries, dims);
 		this.ba = tree.longPool().arrayCreate(size);
-		this.values = tree.objPool().arrayCreate(2);
+		this.values = tree.objPool().arrayCreate(nEntries);
 	}
 
-	static Node createNode(int dims, int infixLenClassic, int postLenClassic, PhTree13<?> tree) {
+	/**
+	 * @param dims dimensions
+	 * @param infixLenClassic infix length
+	 * @param postLenClassic postfix length
+	 * @param nEntries the number of entries that will be added right away: 1 for a new root node,
+	 *                 otherwise 2. This determines the size of the arrays.
+	 * @param tree tree
+	 * @return a new empty node
+	 */
+	static Node createNode(int dims, int infixLenClassic, int postLenClassic, int nEntries,
+						   PhTree13<?> tree) {
 		Node n = tree.nodePool().get();
-		n.initNode(infixLenClassic, postLenClassic, dims, tree);
+		n.initNode(infixLenClassic, postLenClassic, dims, nEntries, tree);
 		return n;
 	}
 
@@ -443,7 +454,7 @@ public class Node {
         //determine length of infix
         int newLocalInfLen = getPostLen() - mcb;
         int newPostLen = mcb-1;
-        Node newNode = createNode(key1.length, newLocalInfLen, newPostLen, tree);
+        Node newNode = createNode(key1.length, newLocalInfLen, newPostLen, 2, tree);
 
         long posSub1 = posInArray(key1, newPostLen);
         long posSub2 = posInArray(key2, newPostLen);

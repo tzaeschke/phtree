@@ -187,6 +187,9 @@ public class ObjectArrayPool<T> {
 			copyRight(values, 0, dst, 0, pos);
 		}
 		copyRight(values, pos, dst, pos+1, requiredSize-1-pos);
+		if (dst != values) {
+			offer(values);
+		}
 		return dst;
 	}
 
@@ -210,6 +213,8 @@ public class ObjectArrayPool<T> {
 		if (dst == values) {
 			// Do not keep a reference to the last entry, it moved to the left or was removed.
 			dst[requiredSize] = null;
+		} else {
+			offer(values);
 		}
 		return dst;
 	}
