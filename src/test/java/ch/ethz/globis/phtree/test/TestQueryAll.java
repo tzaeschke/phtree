@@ -30,9 +30,10 @@ import java.util.function.IntFunction;
 import static org.junit.Assert.*;
 
 /**
- * Test queryAll() with filters that also reject whole nodes.
+ * Test queryAll() with result limits and with filters that also reject whole nodes.
+ * Also test queryAll() and query() with large keys.
  */
-public class TestQueryAllFilter {
+public class TestQueryAll {
 
     @Test
     public void testPhTree13() {
@@ -41,7 +42,7 @@ public class TestQueryAllFilter {
 
     @Test
     public void testPhTree13SP() {
-        run(PhTree13SP::new, 1, 2, 3, 7);
+        run(PhTree13SP::new, 1, 2, 3, 7, 8, 9, 10);
     }
 
     @Test
@@ -52,6 +53,80 @@ public class TestQueryAllFilter {
     @Test
     public void testPhTree16HD() {
         run(PhTree16HD::new, 1, 2, 3, 7, 65);
+    }
+
+    @Test
+    public void testMaxResultsZero() {
+        testMaxResultsZero(PhTree13::new);
+        testMaxResultsZero(PhTree13SP::new);
+        testMaxResultsZero(PhTree16::new);
+        testMaxResultsZero(PhTree16HD::new);
+    }
+
+    private void testMaxResultsZero(IntFunction<PhTree<Integer>> factory) {
+        // With 7 dimensions, PH-Tree v13 uses a different algorithm for sparse queries.
+        Random r = new Random(0);
+        PhTree<Integer> tree = factory.apply(7);
+        for (int i = 0; i < 300; i++) {
+            long[] key = r.longs(7).toArray();
+            tree.put(key, i);
+            assertTrue(tree.queryAll(key, key, 0, null, e -> e).isEmpty());
+            assertEquals(1, tree.queryAll(key, key, 1, null, e -> e).size());
+        }
+    }
+
+    /** These keys use all 64 bits, i.e. the root node can have children that have no infix. */
+    @Test
+    public void testLargeKeys() {
+        for (int dim : new int[]{3, 8, 10}) {
+            testLargeKeys(new PhTree13<>(dim));
+            testLargeKeys(new PhTree13SP<>(dim));
+            testLargeKeys(new PhTree16<>(dim));
+            testLargeKeys(new PhTree16HD<>(dim));
+        }
+    }
+
+    private void testLargeKeys(PhTree<Integer> tree) {
+        int dim = tree.getDim();
+        Random r = new Random(dim);
+        List<long[]> keys = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) {
+            long[] key = r.longs(dim).toArray();
+            tree.put(key, i);
+            keys.add(key);
+        }
+
+        for (long[] key : keys) {
+            checkQuery(tree, keys, key, key);
+            long[] key2 = keys.get(r.nextInt(keys.size()));
+            long[] min = new long[dim];
+            long[] max = new long[dim];
+            for (int d = 0; d < dim; d++) {
+                min[d] = Math.min(key[d], key2[d]);
+                max[d] = Math.max(key[d], key2[d]);
+            }
+            checkQuery(tree, keys, min, max);
+        }
+    }
+
+    private void checkQuery(PhTree<Integer> tree, List<long[]> keys, long[] min, long[] max) {
+        PhFilterWindow window = new PhFilterWindow();
+        window.set(min, max);
+        Set<Integer> expected = new HashSet<>();
+        for (int i = 0; i < keys.size(); i++) {
+            if (window.isValid(keys.get(i))) {
+                expected.add(i);
+            }
+        }
+
+        List<Integer> result = tree.queryAll(min, max, Integer.MAX_VALUE, null, PhEntry::getValue);
+        assertEquals(expected.size(), result.size());
+        assertEquals(expected, new HashSet<>(result));
+
+        result = new ArrayList<>();
+        tree.query(min, max).forEachRemaining(result::add);
+        assertEquals(expected.size(), result.size());
+        assertEquals(expected, new HashSet<>(result));
     }
 
     private void run(IntFunction<PhTree<Integer>> factory, int... dims) {

@@ -79,23 +79,14 @@ public class NodeIteratorListReuse<T, R> {
 		 */
 		void reinitAndRun(Node node, long lower, long upper) {
 			this.node = node;
-			boolean isNI = node.isNT();
 			nMaxEntry = node.getEntryCount();
 			this.nEntryFound = 0;
 			this.maskLower = lower;
 			this.maskUpper = upper;
 
 			useHcIncrementer = false;
-			if (isNI) {
-				if (niIterator == null) {
-					niIterator = node.ntIteratorWithMask(dims, maskLower, maskUpper);
-				} else {
-					niIterator.reset(node.ind(), maskLower, maskUpper);
-				}
-			}
-
 			if (dims > 6) {
-				initHCI(isNI);
+				initHCI(node.isNT());
 			}
 
 			getAll();
@@ -114,9 +105,6 @@ public class NodeIteratorListReuse<T, R> {
 				//DIM < 60 as safeguard against overflow of (nPossibleMatch*logNChild)
 				useHcIncrementer = PhTree13SP.HCI_ENABLED && dims < 50
 						&& (nChild > nPossibleMatch*(double)logNChild*2);
-				if (!useHcIncrementer) {
-					niIterator.reset(node.ind(), maskLower, maskUpper);
-				}
 			} else if (PhTree13SP.HCI_ENABLED){
 				if (node.isAHC()) {
 					//nPossibleMatch < 2^k?
@@ -160,6 +148,7 @@ public class NodeIteratorListReuse<T, R> {
 
 		private void readValue(long pos, Object value, PhEntry<T> result) {
 			if (!node.checkAndGetEntryNt(pos, value, result, valTemplate, rangeMin, rangeMax)) {
+				results.phReturnTemp(result);
 				return;
 			}
 
@@ -170,7 +159,7 @@ public class NodeIteratorListReuse<T, R> {
 			//Ideally we would switch between b-serch-HCI and incr-search depending on the expected
 			//distance to the next value.
 			long currentPos = maskLower;
-			do {
+			while (results.size() < maxResults) {
 				int pin = node.getPosition(currentPos, dims);
 				if (pin >= 0) {
 					readValue(pin, currentPos);
@@ -180,7 +169,7 @@ public class NodeIteratorListReuse<T, R> {
 				if (currentPos <= maskLower) {
 					break;
 				}
-			} while (results.size() < maxResults);
+			}
 		}
 
 
@@ -251,6 +240,11 @@ public class NodeIteratorListReuse<T, R> {
 
 		private void niAllNextIterator() {
 			//ITERATOR is used for DIM>6 or if results are dense
+			if (niIterator == null) {
+				niIterator = node.ntIteratorWithMask(dims, maskLower, maskUpper);
+			} else {
+				niIterator.reset(node.ind(), maskLower, maskUpper);
+			}
 			while (niIterator.hasNext() && results.size() < maxResults) {
 				NtEntry<Object> e = niIterator.nextEntryReuse();
 				Object v = e.value();
@@ -281,10 +275,14 @@ public class NodeIteratorListReuse<T, R> {
 					if (node.checkAndApplyInfixNt(sub.getInfixLen(), resultBuffer.getKey(),
 							valTemplate, rangeMin, rangeMax)) {
 						checkAndRunSubnode(sub, resultBuffer);
+					} else {
+						results.phReturnTemp(resultBuffer);
 					}
 				} else if (v != null) {
 					//read and check post-fix
 					readValue(currentPos, v, resultBuffer);
+				} else {
+					results.phReturnTemp(resultBuffer);
 				}
 
 				currentPos = PhTree13SP.inc(currentPos, maskLower, maskUpper);

@@ -1237,8 +1237,9 @@ public class Node {
 
 		//first, clean trailing bits
 		//Mask for comparing the tempVal with the ranges, except for bit that have not been
-		//extracted yet.
-		long compMask = mask1100(postLenStored() - infixLen);
+		//extracted yet. The mask includes the HC bit, otherwise we lose the sign bit if the
+		//sub-node has no infix and this node has postLen=63.
+		long compMask = mask1100(getPostLen() - infixLen);
 		for (int dim = 0; dim < valTemplate.length; dim++) {
 			long inFull = (valTemplate[dim] & maskClean) | postFix[dim];
 			long in = inFull & compMask;

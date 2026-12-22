@@ -6,6 +6,7 @@
  */
 package ch.ethz.globis.phtree.test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -13,6 +14,8 @@ import static org.junit.Assert.fail;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Random;
 
 import org.junit.Test;
@@ -26,6 +29,8 @@ import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
 import ch.ethz.globis.phtree.v13.PhTree13;
 import ch.ethz.globis.phtree.v13SynchedPool.PhTree13SP;
+import ch.ethz.globis.phtree.v16.PhTree16;
+import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 
 public class TestIndexInsertion extends TestSuper {
 
@@ -483,5 +488,34 @@ public class TestIndexInsertion extends TestSuper {
 			tree.getStats();
 			assertFalse("remove: " + msg, messages.toString().contains("Array too large"));
 		}
+	}
+
+	@Test
+	public void testPutReturnsOldValue() {
+		for (int dim : new int[]{3, 8, 13}) {
+			for (int range : new int[]{2, 1000}) {
+				checkPutReturnsOldValue(new PhTree13<>(dim), range);
+				checkPutReturnsOldValue(new PhTree13SP<>(dim), range);
+				checkPutReturnsOldValue(new PhTree16<>(dim), range);
+				checkPutReturnsOldValue(new PhTree16HD<>(dim), range);
+			}
+		}
+	}
+
+	private void checkPutReturnsOldValue(PhTree<Integer> tree, int range) {
+		String msg = tree.getClass().getSimpleName() + " dim=" + tree.getDim();
+		Random r = new Random(tree.getDim());
+		ArrayList<long[]> keys = new ArrayList<>();
+		for (int i = 0; i < 1000; i++) {
+			keys.add(r.longs(tree.getDim(), 0, range).toArray());
+		}
+		HashMap<String, Integer> map = new HashMap<>();
+		// Every key is used at least twice
+		for (int i = 0; i < 2000; i++) {
+			long[] key = keys.get(i % 1000);
+			assertEquals(msg, map.put(Arrays.toString(key), i), tree.put(key, i));
+			assertEquals(msg, i, (int) tree.get(key));
+		}
+		assertEquals(msg, map.size(), tree.size());
 	}
 }
