@@ -158,8 +158,7 @@ public class NodeTreeV13<T> implements MaxKTreeI {
 									mask, currentNode, phNode);
 						}
 						//perfect match -> replace value
-						currentNode.localReplaceValue(pin, value);
-						return (T) value;
+						return (T) currentNode.localReplaceValue(pin, value);
 					}
 				}
 			}

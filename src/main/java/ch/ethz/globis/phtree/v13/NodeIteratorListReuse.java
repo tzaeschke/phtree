@@ -151,7 +151,7 @@ public class NodeIteratorListReuse<T, R> {
 			//Ideally we would switch between b-serch-HCI and incr-search depending on the expected
 			//distance to the next value.
 			long currentPos = maskLower;
-			do {
+			while (results.size() < maxResults) {
 				int pin = node.getPosition(currentPos, dims);
 				if (pin >= 0) {
 					readValue(pin, currentPos);
@@ -161,7 +161,7 @@ public class NodeIteratorListReuse<T, R> {
 				if (currentPos <= maskLower) {
 					break;
 				}
-			} while (results.size() < maxResults);
+			}
 		}
 
 

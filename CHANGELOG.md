@@ -53,6 +53,10 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   `ExponentPP`, and `nextEntryReuse()` did not set the ID.
   `get()` in `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now returns an immutable list.
   [#55](https://github.com/tzaeschke/phtree/pull/55)
+- Fixed `PhTree13SP` with 8 or more dimensions: `queryAll()` failed with a `NullPointerException`, and `queryAll()`
+  and `query()` could miss entries with negative keys. `put()` could return the new value instead of the old one.
+  Fixed `queryAll()` with a maximum result count of 0: it could return one entry (PH-Tree v13 and v13SP).
+  [#56](https://github.com/tzaeschke/phtree/pull/56)
 
 ## 2.8.2 - 2025-02-02
 

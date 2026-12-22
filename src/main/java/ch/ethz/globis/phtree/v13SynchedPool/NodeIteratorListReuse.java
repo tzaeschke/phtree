@@ -160,6 +160,7 @@ public class NodeIteratorListReuse<T, R> {
 
 		private void readValue(long pos, Object value, PhEntry<T> result) {
 			if (!node.checkAndGetEntryNt(pos, value, result, valTemplate, rangeMin, rangeMax)) {
+				results.phReturnTemp(result);
 				return;
 			}
 
@@ -170,7 +171,7 @@ public class NodeIteratorListReuse<T, R> {
 			//Ideally we would switch between b-serch-HCI and incr-search depending on the expected
 			//distance to the next value.
 			long currentPos = maskLower;
-			do {
+			while (results.size() < maxResults) {
 				int pin = node.getPosition(currentPos, dims);
 				if (pin >= 0) {
 					readValue(pin, currentPos);
@@ -180,7 +181,7 @@ public class NodeIteratorListReuse<T, R> {
 				if (currentPos <= maskLower) {
 					break;
 				}
-			} while (results.size() < maxResults);
+			}
 		}
 
 
@@ -281,10 +282,14 @@ public class NodeIteratorListReuse<T, R> {
 					if (node.checkAndApplyInfixNt(sub.getInfixLen(), resultBuffer.getKey(),
 							valTemplate, rangeMin, rangeMax)) {
 						checkAndRunSubnode(sub, resultBuffer);
+					} else {
+						results.phReturnTemp(resultBuffer);
 					}
 				} else if (v != null) {
 					//read and check post-fix
 					readValue(currentPos, v, resultBuffer);
+				} else {
+					results.phReturnTemp(resultBuffer);
 				}
 
 				currentPos = PhTree13SP.inc(currentPos, maskLower, maskUpper);
