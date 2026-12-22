@@ -352,16 +352,21 @@ public class PhTreeMultiMapF2<T> {
         pre.pre(max, lUpp);
 
         ArrayList<R> list = new ArrayList<>();
-        pht.queryAll(lLow, lUpp, maxResults, filter, e2 -> e2).forEach(entry -> {
-            if (filter.isValid(entry.getKey())) {
-                if (entry.getValue() instanceof ArrayList) {
-                    ArrayList<T> eList = asList(entry.getValue());
-                    eList.forEach(t -> list.add(mapper.map(new PhEntry<>(entry.getKey(), t))));
-                } else {
-                    list.add(mapper.map(new PhEntry<>(entry.getKey(), asT(entry.getValue()))));
-                }
+        for (PhEntry<Object> entry : pht.queryAll(lLow, lUpp, maxResults, filter, PhMapper.PVENTRY())) {
+            if (list.size() >= maxResults) {
+                break;
             }
-        });
+            if (entry.getValue() instanceof ArrayList) {
+                for (T value : asList(entry.getValue())) {
+                    if (list.size() >= maxResults) {
+                        break;
+                    }
+                    list.add(mapper.map(new PhEntry<>(entry.getKey(), value)));
+                }
+            } else {
+                list.add(mapper.map(new PhEntry<>(entry.getKey(), asT(entry.getValue()))));
+            }
+        }
         return list;
     }
 
