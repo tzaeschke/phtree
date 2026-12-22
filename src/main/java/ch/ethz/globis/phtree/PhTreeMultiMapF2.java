@@ -107,10 +107,12 @@ public class PhTreeMultiMapF2<T> {
      * Insert an entry associated with a k dimensional key + value.
      *
      * @param key   the key to store the value to store
-     * @param value the value
+     * @param value the value, must not be {@code null}
      * @return `true` (this implementation allows duplicate key/value entries)
+     * @throws NullPointerException if the value is {@code null}
      */
     public boolean put(double[] key, T value) {
+        Objects.requireNonNull(value);
         pht.compute(pre(key), (keyInternal, entry) -> {
             if (entry == null) {
                 return value;
@@ -372,6 +374,7 @@ public class PhTreeMultiMapF2<T> {
      */
     public void clear() {
         pht.clear();
+        size = 0;
     }
 
     /**
@@ -498,16 +501,28 @@ public class PhTreeMultiMapF2<T> {
                 }
                 return list.isEmpty() ? null : list;
             } else {
-                T arg1 = Objects.equals(value, entry) ? asT(entry) : null;
-                ref.set(remappingFunction.apply(key, arg1));
-                if (ref.get() != null) {
-                    delta.inc();
-                    ArrayList<T> list = newList();
-                    list.add(asT(entry));
-                    list.add(ref.get());
-                    return list;
+                // The key has no value or a single value.
+                boolean isMatch = entry != null && Objects.equals(value, entry);
+                T valueNew = remappingFunction.apply(key, isMatch ? asT(entry) : null);
+                ref.set(valueNew);
+                if (isMatch) {
+                    // Replace or remove the value.
+                    if (valueNew == null) {
+                        delta.dec();
+                    }
+                    return valueNew;
                 }
-                return ref.get();
+                if (valueNew == null) {
+                    return entry;
+                }
+                delta.inc();
+                if (entry == null) {
+                    return valueNew;
+                }
+                ArrayList<T> list = newList();
+                list.add(asT(entry));
+                list.add(valueNew);
+                return list;
             }
         });
         this.size += delta.get();

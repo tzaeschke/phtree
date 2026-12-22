@@ -100,6 +100,137 @@ public class TestMultiMapSolidF2 {
         }
     }
 
+    /**
+     * Compares all methods that change the multimap with a simple reference multimap. There are only
+     * few keys and values, so that keys often have no value, a single value, or several values.
+     */
+    @Test
+    public void testAgainstReference() {
+        for (int dim : new int[]{2, 10, 31}) {
+            PhTreeMultiMapSF2<Integer> idx = newTree(dim);
+            Random r = new Random(dim);
+            final int nKeys = 20;
+            double[][] lower = new double[nKeys][dim];
+            double[][] upper = new double[nKeys][dim];
+            for (int i = 0; i < nKeys; i++) {
+                lower[i][0] = i / 2;
+                upper[i][0] = i;
+                upper[i][dim - 1] += i % 3;
+            }
+            List<List<Integer>> ref = new ArrayList<>();
+            for (int i = 0; i < nKeys; i++) {
+                ref.add(new ArrayList<>());
+            }
+
+            for (int i = 0; i < 20_000; i++) {
+                int id = r.nextInt(nKeys);
+                List<Integer> values = ref.get(id);
+                Integer v = r.nextInt(4);
+                Integer v2 = r.nextInt(4);
+                boolean exists = values.contains(v);
+                String msg = "dim=" + dim + " i=" + i;
+                switch (r.nextInt(10)) {
+                    case 0:
+                        assertTrue(msg, idx.put(lower[id], upper[id], v));
+                        values.add(v);
+                        break;
+                    case 1:
+                        assertEquals(msg, exists, idx.remove(lower[id], upper[id], v));
+                        values.remove(v);
+                        break;
+                    case 2:
+                        List<Integer> removed = new ArrayList<>();
+                        idx.remove(lower[id], upper[id]).forEach(removed::add);
+                        assertEquals(msg, sorted(values), sorted(removed));
+                        values.clear();
+                        break;
+                    case 3:
+                        assertEquals(msg, exists ? v : null, idx.putIfAbsent(lower[id], upper[id], v));
+                        if (!exists) {
+                            values.add(v);
+                        }
+                        break;
+                    case 4:
+                        assertEquals(msg, exists, idx.replace(lower[id], upper[id], v, v2));
+                        if (exists) {
+                            values.set(values.indexOf(v), v2);
+                        }
+                        break;
+                    case 5:
+                        assertEquals(msg, exists ? null : v2,
+                                idx.computeIfAbsent(lower[id], upper[id], v, (lo, up) -> v2));
+                        if (!exists) {
+                            values.add(v2);
+                        }
+                        break;
+                    case 6:
+                        assertNull(msg, idx.computeIfPresent(lower[id], upper[id], v, (lo, up, old) -> {
+                            assertEquals(v, old);
+                            return null;
+                        }));
+                        values.remove(v);
+                        break;
+                    case 7:
+                        Integer newValue = r.nextInt(3) == 0 ? null : v2;
+                        assertEquals(msg, newValue, idx.compute(lower[id], upper[id], v, (lo, up, old) -> {
+                            assertEquals(exists ? v : null, old);
+                            return newValue;
+                        }));
+                        if (exists) {
+                            values.remove(v);
+                        }
+                        if (newValue != null) {
+                            values.add(newValue);
+                        }
+                        break;
+                    case 8:
+                        int id2 = r.nextInt(nKeys);
+                        assertEquals(msg, exists, idx.update(lower[id], upper[id], v, lower[id2], upper[id2]));
+                        if (exists) {
+                            values.remove(v);
+                            ref.get(id2).add(v);
+                        }
+                        break;
+                    default:
+                        if (r.nextInt(100) == 0) {
+                            idx.clear();
+                            ref.forEach(List::clear);
+                        }
+                }
+
+                int size = 0;
+                for (int j = 0; j < nKeys; j++) {
+                    List<Integer> found = new ArrayList<>();
+                    idx.get(lower[j], upper[j]).forEach(found::add);
+                    assertEquals(msg, sorted(ref.get(j)), sorted(found));
+                    size += found.size();
+                }
+                assertEquals(msg, size, idx.size());
+            }
+        }
+    }
+
+    private static List<Integer> sorted(List<Integer> list) {
+        List<Integer> result = new ArrayList<>(list);
+        // Fails for null, which must never be returned.
+        Collections.sort(result);
+        for (Integer i : result) {
+            assertNotNull(i);
+        }
+        return result;
+    }
+
+    @Test
+    public void testPutNull() {
+        PhTreeMultiMapSF2<Integer> idx = newTree(2);
+        double[] key = {1, 2};
+        assertThrows(NullPointerException.class, () -> idx.put(key, key, null));
+        assertEquals(0, idx.size());
+        idx.put(key, key, 1);
+        assertThrows(NullPointerException.class, () -> idx.put(key, key, null));
+        assertEquals(1, idx.size());
+    }
+
     @Test
     public void testCRUD() {
         PhTreeMultiMapSF2<Integer> idx = newTree(2);
