@@ -150,7 +150,8 @@ public class PhTreeMultiMapF2<T> {
 
     /**
      * @param key the key
-     * @return the values associated with the key, empty if the key was not found
+     * @return an immutable list of the values associated with the key, empty if the key was not found.
+     * The result is only valid until the next change to the tree.
      */
     public Iterable<T> get(double[] key) {
         Object v = pht.get(pre(key));

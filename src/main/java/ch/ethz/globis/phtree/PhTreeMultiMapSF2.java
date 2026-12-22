@@ -179,7 +179,8 @@ public class PhTreeMultiMapSF2<T> {
     /**
      * @param lower lower left corner
      * @param upper upper right corner
-     * @return the values associated with the key, empty if the key was not found
+     * @return an immutable list of the values associated with the key, empty if the key was not found.
+     * The result is only valid until the next change to the tree.
      */
     public Iterable<T> get(double[] lower, double[] upper) {
         Object v = pht.get(pre(lower, upper));

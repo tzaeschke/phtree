@@ -43,10 +43,15 @@ public interface PreProcessorPointF {
 	 */
 	public double post(long pre);
 
-	default double[] post(long[] point) {
-		double[] d = new double[point.length];
-		post(point, d);
-		return d;
+	/**
+	 * Same as {@link #post(long[], double[])}, except that it returns a new array.
+	 * @param pre pre-processed data (input)
+	 * @return post-processed data, same size as input array
+	 */
+	default double[] post(long[] pre) {
+		double[] post = new double[pre.length];
+		post(pre, post);
+		return post;
 	}
 
 	/**

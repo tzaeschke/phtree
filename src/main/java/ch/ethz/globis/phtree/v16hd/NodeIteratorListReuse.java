@@ -105,7 +105,6 @@ public class NodeIteratorListReuse<T, R> {
 			if (!window.isValid(candidate.getKdKey())) {
 				return;
 			}
-			//TODO avoid getting/assigning element? -> Most entries fail!
 			PhEntry<T> result = results.phGetTempEntry();
 			result.setKeyInternal(candidate.getKdKey());
 			result.setValueInternal((T) candidate.getValue());

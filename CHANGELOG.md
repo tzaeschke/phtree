@@ -52,7 +52,6 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   Fixed `PhTreeMultiMapF`: `queryAll()` always failed, iterators failed with the preprocessors `Multiply` and
   `ExponentPP`, and `nextEntryReuse()` did not set the ID.
   `get()` in `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now returns an immutable list.
-  Removed `PhMapperK`, use `PhMapperKey` instead.
   [#55](https://github.com/tzaeschke/phtree/pull/55)
 
 ## 2.8.2 - 2025-02-02
