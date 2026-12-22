@@ -45,9 +45,7 @@ public interface PreProcessorPointF {
 
 	default double[] post(long[] point) {
 		double[] d = new double[point.length];
-		for (int i = 0; i < d.length; i++) {
-			d[i] = post(point[i]);
-		}
+		post(point, d);
 		return d;
 	}
 

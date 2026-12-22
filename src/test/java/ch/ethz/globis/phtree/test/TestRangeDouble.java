@@ -234,6 +234,6 @@ public class TestRangeDouble {
 		
 		assertEquals(0, ind.size());
 	}
-	
+
 
 }
