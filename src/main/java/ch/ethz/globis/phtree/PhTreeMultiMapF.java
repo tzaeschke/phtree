@@ -20,6 +20,7 @@
  */
 package ch.ethz.globis.phtree;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -30,7 +31,6 @@ import ch.ethz.globis.phtree.PhTree.PhQuery;
 import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.util.PhIteratorBase;
 import ch.ethz.globis.phtree.util.PhMapper;
-import ch.ethz.globis.phtree.util.PhMapperK;
 import ch.ethz.globis.phtree.util.PhTreeStats;
 
 /**
@@ -539,14 +539,19 @@ public class PhTreeMultiMapF<T> {
      * @return List of query results
      */
     public List<PhEntryMMF<T>> queryAll(double[] min, double[] max) {
-        return queryAll(min, max, Integer.MAX_VALUE, null,
-                e -> new PhEntryMMF<>(
-                        PhMapperK.toDouble(e.getKey()), e.getKey()[min.length], e.getValue()));
+        return queryAll(min, max, Integer.MAX_VALUE, null, e -> {
+            // The last dimension contains the id
+            int dims = e.getKey().length - 1;
+            double[] key = new double[dims];
+            pre.post(Arrays.copyOf(e.getKey(), dims), key);
+            return new PhEntryMMF<>(key, e.getKey()[dims], e.getValue());
+        });
     }
 
     /**
      * Same as {@link PhTreeMultiMapF#queryAll(double[], double[])}, except that it
      * also accepts a limit for the result size, a filter and a mapper.
+     * The filter and the mapper receive the internal key, which has the id as additional last dimension.
      * 
      * @param min        min key
      * @param max        max key
@@ -558,10 +563,8 @@ public class PhTreeMultiMapF<T> {
      */
     public <R> List<R> queryAll(double[] min, double[] max, int maxResults, PhFilter filter, 
             PhMapper<T, R> mapper) {
-        long[] lUpp = new long[min.length];
-        long[] lLow = new long[max.length];
-        pre.pre(min, lLow);
-        pre.pre(max, lUpp);
+        long[] lLow = pre(min, Long.MIN_VALUE);
+        long[] lUpp = pre(max, Long.MAX_VALUE);
         return pht.queryAll(lLow, lUpp, maxResults, filter, mapper);
     }
 

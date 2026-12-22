@@ -41,8 +41,15 @@ public interface PreProcessorPointF {
 	 * @return post-processed data (output, must be non-null and same size as input array)
 	 */
 	public double post(long pre);
-	
-	
+
+	default double[] post(long[] point) {
+		double[] d = new double[point.length];
+		for (int i = 0; i < d.length; i++) {
+			d[i] = post(point[i]);
+		}
+		return d;
+	}
+
 	/**
 	 * Preprocessor with IEEE conversion. This maintains full precision including infinity.
 	 */

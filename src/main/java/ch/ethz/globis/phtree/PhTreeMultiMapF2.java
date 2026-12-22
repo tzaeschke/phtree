@@ -150,19 +150,16 @@ public class PhTreeMultiMapF2<T> {
 
     /**
      * @param key the key
-     * @return the value associated with the key or 'null' if the key was not found
+     * @return the values associated with the key, empty if the key was not found
      */
-    @SuppressWarnings("unchecked")
     public Iterable<T> get(double[] key) {
         Object v = pht.get(pre(key));
         if (v instanceof ArrayList) {
-            return (Iterable<T>) v;
+            return Collections.unmodifiableList(asList(v));
         } else if (v == null) {
             return Collections.emptyList();
         }
-        ArrayList<T> list = new ArrayList<>(1);
-        list.add(asT(v));
-        return list;
+        return Collections.singletonList(asT(v));
     }
 
     /**
@@ -225,8 +222,8 @@ public class PhTreeMultiMapF2<T> {
     /**
      * @return an iterator over all elements in the tree
      */
-    public PhExtentSF<T> queryExtent() {
-        return new PhExtentSF<>(pht.queryExtent(), pht.getDim(), pre);
+    public PhExtentF<T> queryExtent() {
+        return new PhExtentF<>(pht.queryExtent(), pht.getDim(), pre);
     }
 
     /**
@@ -333,7 +330,7 @@ public class PhTreeMultiMapF2<T> {
      * @return List of query results
      */
     public List<PhEntryF<T>> queryAll(double[] min, double[] max) {
-        return queryAll(min, max, Integer.MAX_VALUE, null, e -> new PhEntryF<>(PhMapperK.toDouble(e.getKey()), e.getValue()));
+        return queryAll(min, max, Integer.MAX_VALUE, null, e -> new PhEntryF<>(pre.post(e.getKey()), e.getValue()));
     }
 
     /**
@@ -342,7 +339,7 @@ public class PhTreeMultiMapF2<T> {
      *
      * @param min        min key
      * @param max        max key
-     * @param maxResults maximum result count
+     * @param maxResults maximum result count, i.e. the maximum number of values
      * @param filter     filter object (optional)
      * @param mapper     mapper object (optional)
      * @param <R>        value type
@@ -668,7 +665,7 @@ public class PhTreeMultiMapF2<T> {
     public static class PhExtentSF<T> extends PhIteratorF<T> {
         private final PhExtent<Object> iter;
 
-        protected PhExtentSF(PhExtent<Object> iter, int dims, PreProcessorPointF pre) {
+        protected PhExtentF(PhExtent<Object> iter, int dims, PreProcessorPointF pre) {
             super(iter, dims, pre);
             this.iter = iter;
         }
@@ -679,7 +676,7 @@ public class PhTreeMultiMapF2<T> {
          * @return this
          */
         @Override
-        public PhExtentSF<T> reset() {
+        public PhExtentF<T> reset() {
             iter.reset();
             super.reset();
             return this;

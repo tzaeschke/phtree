@@ -22,6 +22,7 @@ import org.junit.Test;
 import ch.ethz.globis.phtree.PhTreeF;
 import ch.ethz.globis.phtree.PhTreeF.PhEntryF;
 import ch.ethz.globis.phtree.PhTreeF.PhIteratorF;
+import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.test.util.TestSuper;
 import ch.ethz.globis.phtree.test.util.TestUtil;
 
@@ -268,5 +269,14 @@ public class TestValuesD extends TestSuper {
 		assertEquals(0, ind.size());
 	}
 	
+	@Test
+	public void testQueryAllWithPreprocessor() {
+		PhTreeF<Integer> ind = PhTreeF.create(2, new PreProcessorPointF.Multiply(1000));
+		ind.put(new double[]{3, 4}, 1);
+		List<PhEntryF<Integer>> list = ind.queryAll(new double[]{0, 0}, new double[]{10, 10});
+		assertEquals(1, list.size());
+		assertEquals(3, list.get(0).getKey()[0], 1e-9);
+		assertEquals(4, list.get(0).getKey()[1], 1e-9);
+	}
 
 }

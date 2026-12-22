@@ -43,6 +43,13 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   [#53](https://github.com/tzaeschke/phtree/pull/53)
 - `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` to reject keys with a wrong number of dimensions.
   [#54](https://github.com/tzaeschke/phtree/pull/54)
+- Fixed `queryAll()` in `PhTreeMultiMapF2`: it failed without a filter, and the maximum result count limited
+  the number of keys instead of the number of values.
+  Fixed `queryAll(min, max)` in `PhTreeF` and `PhTreeMultiMapF2`: it ignored the preprocessor.
+  Fixed `queryAll()` ignoring the filter (PH-Tree v13 and v13SP) and always failing in `PhTreeMultiMapF`.
+  `get()` in `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now returns a copy instead of an internal list that
+  could change later.
+  [#55](https://github.com/tzaeschke/phtree/pull/55)
 
 ## 2.8.2 - 2025-02-02
 

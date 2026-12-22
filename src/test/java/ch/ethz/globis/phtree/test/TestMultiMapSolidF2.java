@@ -7,7 +7,7 @@
 package ch.ethz.globis.phtree.test;
 
 import ch.ethz.globis.phtree.*;
-import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhExtentF;
+import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhExtentSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhIteratorSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhKnnQuerySF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhQuerySF;
@@ -608,7 +608,7 @@ public class TestMultiMapSolidF2 {
 
             //check full result
             int n = 0;
-            PhExtentF<double[]> it = ind.queryExtent();
+            PhExtentSF<double[]> it = ind.queryExtent();
             for (int i = 0; i < N * 2; i++) {
                 it.next();
                 n++;
@@ -855,6 +855,23 @@ public class TestMultiMapSolidF2 {
             this.value = v;
             this.dist = dist;
         }
+    }
+
+    @Test
+    public void testGetReturnsCopy() {
+        PhTreeMultiMapSF2<Integer> ind = newTree(2);
+        double[] lo = {1, 2};
+        double[] up = {3, 4};
+        ind.put(lo, up, 1);
+        ind.put(lo, up, 2);
+        Iterable<Integer> values = ind.get(lo, up);
+        // This releases the internal list ...
+        assertTrue(ind.remove(lo, up, 1));
+        // ... and this reuses it.
+        ind.put(up, up, 8);
+        ind.put(up, up, 9);
+        assertEquals(Arrays.asList(1, 2), values);
+        assertEquals(Collections.singletonList(2), ind.get(lo, up));
     }
 
     @Test

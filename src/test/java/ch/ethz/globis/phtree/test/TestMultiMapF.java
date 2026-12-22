@@ -6,6 +6,7 @@
  */
 package ch.ethz.globis.phtree.test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -15,19 +16,23 @@ import static org.junit.Assert.fail;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.Test;
 
 import ch.ethz.globis.phtree.PhDistanceMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF;
+import ch.ethz.globis.phtree.PhTreeMultiMapF.PhEntryMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhIteratorMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhKnnQueryMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhQueryMMF;
 import ch.ethz.globis.phtree.PhTreeMultiMapF.PhRangeQueryMMF;
+import ch.ethz.globis.phtree.pre.PreProcessorPointF;
 import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
 
@@ -394,6 +399,36 @@ public class TestMultiMapF {
 					toBinary(t), ints[i], t[i], 0.0);
 		}
 	}
+
+    @Test
+    public void testQueryAll() {
+        testQueryAll(new PreProcessorPointF.IEEE());
+        testQueryAll(new PreProcessorPointF.Multiply(1000));
+    }
+
+    private void testQueryAll(PreProcessorPointF pre) {
+        PhTreeMultiMapF<Integer> idx = PhTreeMultiMapF.create(2, pre);
+        double[] min = {10, 10};
+        double[] max = {19, 19};
+        assertTrue(idx.queryAll(min, max).isEmpty());
+        // Two values per key, one with a negative id
+        for (int i = 0; i < 100; i++) {
+            idx.put(new double[]{i, i}, i, i);
+            idx.put(new double[]{i, i}, -i - 1, i);
+        }
+
+        List<PhEntryMMF<Integer>> list = idx.queryAll(min, max);
+        assertEquals(20, list.size());
+        Set<Long> ids = new HashSet<>();
+        for (PhEntryMMF<Integer> e : list) {
+            int i = e.getValue();
+            assertTrue(i >= 10 && i <= 19);
+            assertArrayEquals(new double[]{i, i}, e.getKey(), 1e-9);
+            assertTrue(e.getId() == i || e.getId() == -i - 1);
+            assertTrue(ids.add(e.getId()));
+        }
+        assertEquals(5, idx.queryAll(min, max, 5, null, e -> e).size());
+    }
 
     private List<double[]> toList(PhRangeQueryMMF<?> q) {
         ArrayList<double[]> ret = new ArrayList<>();
