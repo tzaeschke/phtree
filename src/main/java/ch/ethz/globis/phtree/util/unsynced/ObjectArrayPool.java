@@ -207,6 +207,10 @@ public class ObjectArrayPool<T> {
 			copyLeft(values, 0, dst, 0, pos);
 		}
 		copyLeft(values, pos+1, dst, pos, requiredSize-pos);
+		if (dst == values) {
+			// Do not keep a reference to the last entry, it moved to the left or was removed.
+			dst[requiredSize] = null;
+		}
 		return dst;
 	}
 
