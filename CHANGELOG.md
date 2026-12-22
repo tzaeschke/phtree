@@ -33,6 +33,13 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
 - Fixed stale references to removed entries in PH-Tree v13. They could prevent garbage collection and
   made `getStats()` count some nodes twice.
   [#51](https://github.com/tzaeschke/phtree/pull/51)
+- `PhTreeMultiMapF2.put()` and `PhTreeMultiMapSF2.put()` now reject `null` values. They were counted in
+  `size()` but not always stored.
+  [#52](https://github.com/tzaeschke/phtree/pull/52)
+- Fixed `compute()`, `computeIfAbsent()`, `computeIfPresent()`, `putIfAbsent()` and `replace()` in
+  `PhTreeMultiMapF2` and `PhTreeMultiMapSF2`: they lost or duplicated values if a key had less than two
+  values. `clear()` now also resets `size()`.
+  [#52](https://github.com/tzaeschke/phtree/pull/52)
 
 ## 2.8.2 - 2025-02-02
 
