@@ -39,11 +39,11 @@ public class TestMultiMapF {
 
     @Test
     public void testCRUD() {
-        PhTreeMultiMapF<Integer> idx = newTree(2);
         Random R = new Random(0);
-        int DIM = 3;
+        int DIM = 2;
         int DX = 3;
         int N = 1000;
+        PhTreeMultiMapF<Integer> idx = newTree(DIM);
         HashMap<Integer, double[]> map = new HashMap<>();
         
         int id = 1;
@@ -102,11 +102,11 @@ public class TestMultiMapF {
 
     @Test
     public void testCRUD_JDK8() {
-        PhTreeMultiMapF<Integer> idx = newTree(2);
         Random R = new Random(0);
-        int DIM = 3;
+        int DIM = 2;
         int DX = 3;
         int N = 1000;
+        PhTreeMultiMapF<Integer> idx = newTree(DIM);
         HashMap<Integer, double[]> map = new HashMap<>();
         
         int id = 1;

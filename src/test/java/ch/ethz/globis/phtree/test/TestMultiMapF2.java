@@ -27,11 +27,11 @@ public class TestMultiMapF2 {
 
     @Test
     public void testCRUD() {
-        PhTreeMultiMapF2<Integer> idx = newTree(2);
         Random R = new Random(0);
-        int DIM = 3;
+        int DIM = 2;
         int DX = 3;
         int N = 1000;
+        PhTreeMultiMapF2<Integer> idx = newTree(DIM);
         HashMap<Integer, double[]> map = new HashMap<>();
 
         int id = 1;
@@ -100,11 +100,11 @@ public class TestMultiMapF2 {
      */
     @Test
     public void testCRUD_JDK8() {
-        PhTreeMultiMapF2<Integer> idx = newTree(2);
         Random R = new Random(0);
-        int DIM = 3;
+        int DIM = 2;
         int DX = 3;
         int N = 1000;
+        PhTreeMultiMapF2<Integer> idx = newTree(DIM);
         HashMap<Integer, double[]> map = new HashMap<>();
 
         int id = 1;
@@ -381,6 +381,25 @@ public class TestMultiMapF2 {
         idx.put(key, 1);
         assertThrows(NullPointerException.class, () -> idx.put(key, null));
         assertEquals(1, idx.size());
+    }
+
+    /** Keys with a wrong number of dimensions must be rejected before anything is changed. */
+    @Test
+    public void testWrongNumberOfDimensions() {
+        for (int dim : new int[]{3, 10}) {
+            PhTreeMultiMapF2<Integer> idx = newTree(dim);
+            double[] key = new double[dim];
+            idx.put(key, 1);
+            for (double[] wrong : new double[][]{new double[dim - 1], new double[dim + 1]}) {
+                Class<IllegalArgumentException> e = IllegalArgumentException.class;
+                assertThrows(e, () -> idx.put(wrong, 2));
+                assertThrows(e, () -> idx.putIfAbsent(wrong, 2));
+                assertThrows(e, () -> idx.update(wrong, 1, key));
+                assertThrows(e, () -> idx.update(key, 1, wrong));
+                assertTrue(idx.contains(key, 1));
+                assertEquals(1, idx.size());
+            }
+        }
     }
 
     @Test

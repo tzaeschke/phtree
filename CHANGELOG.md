@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-TODO Fix key length in TestMultiMapF2.testCRUD and TestMultiMapSolidF2.testCRUD (2D multimap, 3D keys),
- -> then remove the key-length fallback in the multimaps' update()
 TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
  -> Should avoid a lot of conversion.
 
@@ -43,6 +41,8 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   and caused wrong results and warnings in `getStats()`.
   Improved memory usage when entries are added or removed by reusing arrays.
   [#53](https://github.com/tzaeschke/phtree/pull/53)
+- `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` to reject keys with a wrong number of dimensions.
+  [#54](https://github.com/tzaeschke/phtree/pull/54)
 
 ## 2.8.2 - 2025-02-02
 

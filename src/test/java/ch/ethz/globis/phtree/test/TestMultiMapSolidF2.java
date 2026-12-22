@@ -231,13 +231,35 @@ public class TestMultiMapSolidF2 {
         assertEquals(1, idx.size());
     }
 
+    /** Keys with a wrong number of dimensions must be rejected before anything is changed. */
+    @Test
+    public void testWrongNumberOfDimensions() {
+        for (int dim : new int[]{3, 10}) {
+            PhTreeMultiMapSF2<Integer> idx = newTree(dim);
+            double[] key = new double[dim];
+            idx.put(key, key, 1);
+            for (double[] wrong : new double[][]{new double[dim - 1], new double[dim + 1]}) {
+                Class<IllegalArgumentException> e = IllegalArgumentException.class;
+                assertThrows(e, () -> idx.put(wrong, wrong, 2));
+                assertThrows(e, () -> idx.putIfAbsent(wrong, wrong, 2));
+                assertThrows(e, () -> idx.update(wrong, wrong, 1, key, key));
+                assertThrows(e, () -> idx.update(key, key, 1, wrong, wrong));
+                assertThrows(e, () -> idx.put(key, wrong, 2));
+                assertThrows(e, () -> idx.update(key, wrong, 1, key, key));
+                assertThrows(e, () -> idx.update(key, key, 1, key, wrong));
+                assertTrue(idx.contains(key, key, 1));
+                assertEquals(1, idx.size());
+            }
+        }
+    }
+
     @Test
     public void testCRUD() {
-        PhTreeMultiMapSF2<Integer> idx = newTree(2);
         final Random rnd = new Random(0);
-        final int DIM = 3;
+        final int DIM = 2;
         final int DX = 3;
         final int N = 1000;
+        PhTreeMultiMapSF2<Integer> idx = newTree(DIM);
         HashMap<Integer, PhEntrySF<Integer>> map = new HashMap<>();
 
         int id = 1;
@@ -313,11 +335,11 @@ public class TestMultiMapSolidF2 {
      */
     @Test
     public void testCRUD_JDK8() {
-        PhTreeMultiMapSF2<Integer> idx = newTree(2);
         final Random rnd = new Random(0);
-        final int DIM = 3;
+        final int DIM = 2;
         final int DX = 3;
         final int N = 1000;
+        PhTreeMultiMapSF2<Integer> idx = newTree(DIM);
         HashMap<Integer, PhEntrySF<Integer>> map = new HashMap<>();
 
         int id = 1;
