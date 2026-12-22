@@ -79,23 +79,14 @@ public class NodeIteratorListReuse<T, R> {
 		 */
 		void reinitAndRun(Node node, long lower, long upper) {
 			this.node = node;
-			boolean isNI = node.isNT();
 			nMaxEntry = node.getEntryCount();
 			this.nEntryFound = 0;
 			this.maskLower = lower;
 			this.maskUpper = upper;
 
 			useHcIncrementer = false;
-			if (isNI) {
-				if (niIterator == null) {
-					niIterator = node.ntIteratorWithMask(dims, maskLower, maskUpper);
-				} else {
-					niIterator.reset(node.ind(), maskLower, maskUpper);
-				}
-			}
-
 			if (dims > 6) {
-				initHCI(isNI);
+				initHCI(node.isNT());
 			}
 
 			getAll();
@@ -114,9 +105,6 @@ public class NodeIteratorListReuse<T, R> {
 				//DIM < 60 as safeguard against overflow of (nPossibleMatch*logNChild)
 				useHcIncrementer = PhTree13SP.HCI_ENABLED && dims < 50
 						&& (nChild > nPossibleMatch*(double)logNChild*2);
-				if (!useHcIncrementer) {
-					niIterator.reset(node.ind(), maskLower, maskUpper);
-				}
 			} else if (PhTree13SP.HCI_ENABLED){
 				if (node.isAHC()) {
 					//nPossibleMatch < 2^k?
@@ -252,6 +240,11 @@ public class NodeIteratorListReuse<T, R> {
 
 		private void niAllNextIterator() {
 			//ITERATOR is used for DIM>6 or if results are dense
+			if (niIterator == null) {
+				niIterator = node.ntIteratorWithMask(dims, maskLower, maskUpper);
+			} else {
+				niIterator.reset(node.ind(), maskLower, maskUpper);
+			}
 			while (niIterator.hasNext() && results.size() < maxResults) {
 				NtEntry<Object> e = niIterator.nextEntryReuse();
 				Object v = e.value();

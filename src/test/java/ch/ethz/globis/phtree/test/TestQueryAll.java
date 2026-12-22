@@ -30,7 +30,8 @@ import java.util.function.IntFunction;
 import static org.junit.Assert.*;
 
 /**
- * Test queryAll() with large keys, with result limits and with filters that also reject whole nodes.
+ * Test queryAll() with result limits and with filters that also reject whole nodes.
+ * Also test queryAll() and query() with large keys.
  */
 public class TestQueryAll {
 
