@@ -22,8 +22,9 @@ public interface PreProcessorPointF {
 	
 	
 	/**
-	 * @param pre pre-processed data (input)
-	 * @param post post-processed data (output, must be non-null and same size as input array)
+	 * @param pre pre-processed data (input). This array may be longer than the output array, additional values
+	 *            must be ignored.
+	 * @param post post-processed data (output, must be non-null)
 	 */
 	public void post(long[] pre, double[] post);
 	
@@ -41,8 +42,18 @@ public interface PreProcessorPointF {
 	 * @return post-processed data (output, must be non-null and same size as input array)
 	 */
 	public double post(long pre);
-	
-	
+
+	/**
+	 * Same as {@link #post(long[], double[])}, except that it returns a new array.
+	 * @param pre pre-processed data (input)
+	 * @return post-processed data, same size as input array
+	 */
+	default double[] post(long[] pre) {
+		double[] post = new double[pre.length];
+		post(pre, post);
+		return post;
+	}
+
 	/**
 	 * Preprocessor with IEEE conversion. This maintains full precision including infinity.
 	 */
@@ -95,7 +106,7 @@ public interface PreProcessorPointF {
 
 		@Override
 		public void post(long[] pre, double[] post) {
-			for (int d=0; d<pre.length; d++) {
+			for (int d=0; d<post.length; d++) {
 				post[d] = pre[d] * postMult;
 			}
 		}

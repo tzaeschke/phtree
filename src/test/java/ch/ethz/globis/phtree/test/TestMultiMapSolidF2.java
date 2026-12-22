@@ -7,7 +7,7 @@
 package ch.ethz.globis.phtree.test;
 
 import ch.ethz.globis.phtree.*;
-import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhExtentF;
+import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhExtentSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhIteratorSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhKnnQuerySF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhQuerySF;
@@ -608,7 +608,7 @@ public class TestMultiMapSolidF2 {
 
             //check full result
             int n = 0;
-            PhExtentF<double[]> it = ind.queryExtent();
+            PhExtentSF<double[]> it = ind.queryExtent();
             for (int i = 0; i < N * 2; i++) {
                 it.next();
                 n++;
@@ -855,6 +855,27 @@ public class TestMultiMapSolidF2 {
             this.value = v;
             this.dist = dist;
         }
+    }
+
+    @Test
+    public void testGetReturnsImmutableList() {
+        PhTreeMultiMapSF2<Integer> ind = newTree(2);
+        double[] lo = {1, 2};
+        double[] up = {3, 4};
+        assertFalse(ind.get(lo, up).iterator().hasNext());
+        ind.put(lo, up, 1);
+        checkImmutable(ind.get(lo, up), 1);
+        ind.put(lo, up, 2);
+        checkImmutable(ind.get(lo, up), 1, 2);
+        assertEquals(2, ind.size());
+    }
+
+    private void checkImmutable(Iterable<Integer> values, Integer... expected) {
+        assertEquals(Arrays.asList(expected), values);
+        Iterator<Integer> it = values.iterator();
+        it.next();
+        assertThrows(UnsupportedOperationException.class, it::remove);
+        assertEquals(Arrays.asList(expected), values);
     }
 
     @Test
