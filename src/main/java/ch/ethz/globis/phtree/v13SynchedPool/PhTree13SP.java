@@ -213,7 +213,6 @@ public class PhTree13SP<T> implements PhTree<T> {
 	}
 
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T put(long[] key, T value) {
 		Object nonNullValue = value == null ? PhTreeHelper.NULL : value;
@@ -227,7 +226,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 			Node currentNode = (Node) o;
 			o = currentNode.doInsertIfMatching(key, nonNullValue, this);
 		}
-		return (T) o;
+		return unmaskNull(o);
     }
 
     private void insertRoot(long[] key, Object value) {
@@ -266,7 +265,6 @@ public class PhTree13SP<T> implements PhTree<T> {
 	 * @param key key to insert
 	 * @return true if the value was found
 	 */
-	@SuppressWarnings("unchecked")
 	@Override
 	public T remove(long... key) {
 		Object o = getRoot();
@@ -276,10 +274,9 @@ public class PhTree13SP<T> implements PhTree<T> {
 			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this);
 			parentNode = currentNode;
 		}
-		return (T) o;
+		return unmaskNull(o);
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T update(long[] oldKey, long[] newKey) {
 		// If the key cannot be rewritten in place, the entry is re-inserted from the lowest node on
@@ -300,7 +297,8 @@ public class PhTree13SP<T> implements PhTree<T> {
 		if (o == null) {
 			return null;
 		}
-		Object value = o == PhTreeHelper.NULL ? null : o;
+		// This is the stored object, i.e. a null value is masked.
+		Object value = o;
 
 		// The key was rewritten in place if the new key falls into the same slot of the leaf.
 		// Otherwise the entry was removed and has to be re-inserted.
@@ -314,7 +312,7 @@ public class PhTree13SP<T> implements PhTree<T> {
 				o = ((Node) o).doInsertIfMatching(newKey, value, this);
 			}
 		}
-		return (T) value;
+		return unmaskNull(value);
 	}
 
 	@Override

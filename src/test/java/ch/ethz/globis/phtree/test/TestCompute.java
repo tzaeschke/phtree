@@ -20,6 +20,7 @@ package ch.ethz.globis.phtree.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.util.Arrays;
@@ -42,9 +43,9 @@ import ch.ethz.globis.phtree.v16.PhTree16;
 import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 
 /**
- * Tests compute(), computeIfAbsent() and computeIfPresent() against a HashMap. The keys come from
- * a small pool, so that entries are inserted, replaced and removed many times, and nodes are split
- * and merged.
+ * Tests compute(), computeIfAbsent(), computeIfPresent(), putIfAbsent(), replace() and
+ * remove(key, value) against a HashMap. The keys come from a small pool, so that entries are
+ * inserted, replaced and removed many times, and nodes are split and merged.
  */
 @RunWith(Parameterized.class)
 public class TestCompute {
@@ -81,6 +82,98 @@ public class TestCompute {
 	public void testCompute70D() {
 		assumeTrue(constructor.apply(1) instanceof PhTree16HD);
 		check(70);
+	}
+
+	@Test
+	public void testNullValues3D() {
+		checkNullValues(3);
+	}
+
+	@Test
+	public void testNullValues10D() {
+		checkNullValues(10);
+	}
+
+	@Test
+	public void testNullValues70D() {
+		assumeTrue(constructor.apply(1) instanceof PhTree16HD);
+		checkNullValues(70);
+	}
+
+	/** remove(key, value) must not remove an entry with a non-matching {@code null} value. */
+	@Test
+	public void testRemoveWithNullValue() {
+		PhTree<Integer> tree = constructor.apply(3);
+		long[] key = {1, 2, 3};
+		assertFalse(tree.remove(key, null));
+		tree.put(key, null);
+		assertFalse(tree.remove(key, 1));
+		assertTrue(tree.contains(key));
+		assertEquals(1, tree.size());
+		assertTrue(tree.remove(key, null));
+		assertFalse(tree.contains(key));
+		assertEquals(0, tree.size());
+	}
+
+	/** The internal placeholder for {@code null} must not be returned. */
+	@Test
+	public void testOldNullValueIsReturnedAsNull() {
+		PhTree<Integer> tree = constructor.apply(3);
+		long[] key = {1, 2, 3};
+		tree.put(key, null);
+		assertNull(tree.put(key, null));
+		assertNull(tree.put(key, 1));
+		assertEquals(1, (int) tree.put(key, null));
+		assertNull(tree.remove(key));
+		assertEquals(0, tree.size());
+	}
+
+	@Test
+	public void testReplaceNullValue() {
+		PhTree<Integer> tree = constructor.apply(3);
+		long[] key = {1, 2, 3};
+		assertFalse(tree.replace(key, null, 1));
+		tree.put(key, null);
+		assertFalse(tree.replace(key, 2, 1));
+		assertTrue(tree.replace(key, null, 1));
+		assertEquals(1, (int) tree.get(key));
+		assertTrue(tree.replace(key, 1, null));
+		assertNull(tree.get(key));
+		assertTrue(tree.contains(key));
+	}
+
+	/** Like in java.util.Map, a {@code null} value counts as absent. */
+	@Test
+	public void testIfAbsentWithNullValue() {
+		PhTree<Integer> tree = constructor.apply(3);
+		long[] key = {1, 2, 3};
+		tree.put(key, null);
+		assertNull(tree.computeIfAbsent(key, k -> null));
+		assertTrue(tree.contains(key));
+		assertEquals(5, (int) tree.computeIfAbsent(key, k -> 5));
+		assertEquals(5, (int) tree.get(key));
+
+		tree.put(key, null);
+		assertNull(tree.putIfAbsent(key, null));
+		assertTrue(tree.contains(key));
+		assertNull(tree.putIfAbsent(key, 6));
+		assertEquals(6, (int) tree.get(key));
+		assertEquals(6, (int) tree.putIfAbsent(key, 7));
+		assertEquals(1, tree.size());
+	}
+
+	/** Like in java.util.Map, the function is not called for a {@code null} value. */
+	@Test
+	public void testComputeIfPresentWithNullValue() {
+		PhTree<Integer> tree = constructor.apply(3);
+		long[] key = {1, 2, 3};
+		tree.put(key, null);
+		assertNull(tree.computeIfPresent(key, (k, v) -> {
+			throw new AssertionError();
+		}));
+		assertTrue(tree.contains(key));
+		assertNull(tree.get(key));
+		assertEquals(1, tree.size());
 	}
 
 	@Test
@@ -161,6 +254,58 @@ public class TestCompute {
 		PhTree<Integer> newTree = constructor.apply(dim);
 		ref.forEach((id, v) -> newTree.put(keys[id], v));
 		assertEquals(newTree.getStats().getNodeCount(), tree.getStats().getNodeCount());
+	}
+
+	/** The other Map methods, with small values so that they often match, and many {@code null}. */
+	private void checkNullValues(int dim) {
+		PhTree<Integer> tree = constructor.apply(dim);
+		Random r = new Random(dim);
+		long[][] keys = createKeys(r, dim);
+		Map<Integer, Integer> ref = new HashMap<>();
+
+		for (int i = 0; i < N_OPS; i++) {
+			int id = r.nextInt(N_KEYS);
+			long[] key = keys[id].clone();
+			Integer v = r.nextInt(3) == 0 ? null : (Integer) r.nextInt(2);
+			switch (r.nextInt(9)) {
+			case 0:
+				assertEquals(ref.put(id, v), tree.put(key, v));
+				break;
+			case 1:
+				assertEquals(ref.putIfAbsent(id, v), tree.putIfAbsent(key, v));
+				break;
+			case 2:
+				assertEquals(ref.computeIfAbsent(id, k -> v), tree.computeIfAbsent(key, k -> v));
+				break;
+			case 3:
+				assertEquals(ref.compute(id, (k, old) -> v), tree.compute(key, (k, old) -> v));
+				break;
+			case 4:
+				assertEquals(ref.replace(id, v), tree.replace(key, v));
+				break;
+			case 5:
+				Integer old = r.nextBoolean() ? null : 1;
+				assertEquals(ref.replace(id, old, v), tree.replace(key, old, v));
+				break;
+			case 6:
+				assertEquals(ref.remove(id), tree.remove(key));
+				break;
+			case 7:
+				Integer expected = ref.computeIfPresent(id, (k, old2) -> old2 == 0 ? v : null);
+				assertEquals(expected, tree.computeIfPresent(key, (k, old2) -> old2 == 0 ? v : null));
+				break;
+			default:
+				assertEquals(ref.remove(id, v), tree.remove(key, v));
+			}
+			assertEquals(ref.containsKey(id), tree.contains(key));
+			assertEquals(ref.get(id), tree.get(key));
+			assertEquals(ref.size(), tree.size());
+		}
+
+		for (int i = 0; i < N_KEYS; i++) {
+			assertEquals(ref.containsKey(i), tree.contains(keys[i]));
+			assertEquals(ref.get(i), tree.get(keys[i]));
+		}
 	}
 
 	private static long[][] createKeys(Random r, int dim) {
