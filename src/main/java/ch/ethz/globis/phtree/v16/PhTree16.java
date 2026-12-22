@@ -222,7 +222,6 @@ public class PhTree16<T> implements PhTree<T> {
 		return stats;
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T put(long[] key, T value) {
 		Object nonNullValue = maskNull(value);
@@ -236,7 +235,7 @@ public class PhTree16<T> implements PhTree<T> {
 			Node currentNode = (Node) o;
 			o = currentNode.doInsertIfMatching(key, nonNullValue, this);
 		}
-		return (T) o;
+		return unmaskNull(o);
     }
 
     private void insertRoot(long[] key, Object value) {
@@ -274,7 +273,6 @@ public class PhTree16<T> implements PhTree<T> {
 	 * @param key key to insert
 	 * @return true if the value was found
 	 */
-	@SuppressWarnings("unchecked")
 	@Override
 	public T remove(long... key) {
 		Object o = getRoot();
@@ -284,10 +282,9 @@ public class PhTree16<T> implements PhTree<T> {
 			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this);
 			parentNode = currentNode;
 		}
-		return (T) o;
+		return unmaskNull(o);
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T update(long[] oldKey, long[] newKey) {
 		// If the key cannot be rewritten in place, the entry is re-inserted from the lowest node on
@@ -308,7 +305,8 @@ public class PhTree16<T> implements PhTree<T> {
 		if (o == null) {
 			return null;
 		}
-		Object value = o == PhTreeHelper.NULL ? null : o;
+		// This is the stored object, i.e. a null value is masked.
+		Object value = o;
 
 		// The key was rewritten in place if the new key falls into the same slot of the leaf.
 		// Otherwise the entry was removed and has to be re-inserted.
@@ -322,7 +320,7 @@ public class PhTree16<T> implements PhTree<T> {
 				o = ((Node) o).doInsertIfMatching(newKey, value, this);
 			}
 		}
-		return (T) value;
+		return unmaskNull(value);
 	}
 
 	@Override
@@ -413,16 +411,29 @@ public class PhTree16<T> implements PhTree<T> {
 			}
 			o = e.getValue();
 			if (!(o instanceof Node)) {
-				return unmaskNull(o);
+				T oldValue = unmaskNull(o);
+				if (oldValue == null) {
+					// Like in java.util.Map, a null value counts as absent.
+					e.setValue(maskNull(value));
+				}
+				return oldValue;
 			}
 		}
 	}
 
 	@Override
 	public boolean remove(long[] key, T value) {
-		boolean[] o = new boolean[1];
-		computeIfPresent(key, (longs, t) -> (o[0] = Objects.equals(t, value)) ? null : t);
-		return o[0];
+		if (value == null) {
+			// computeIfPresent() ignores null values.
+			boolean exists = get(key) == null && contains(key);
+			if (exists) {
+				remove(key);
+			}
+			return exists;
+		}
+		boolean[] removed = new boolean[1];
+		computeIfPresent(key, (k, v) -> (removed[0] = value.equals(v)) ? null : v);
+		return removed[0];
 	}
 
 	@Override
@@ -497,7 +508,16 @@ public class PhTree16<T> implements PhTree<T> {
 			}
 			o = e.getValue();
 			if (!(o instanceof Node)) {
-				return unmaskNull(o);
+				T oldValue = unmaskNull(o);
+				if (oldValue != null) {
+					return oldValue;
+				}
+				// Like in java.util.Map, a null value counts as absent.
+				T newValue = mappingFunction.apply(key);
+				if (newValue != null) {
+					e.setValue(newValue);
+				}
+				return newValue;
 			}
 		}
 	}
@@ -509,17 +529,19 @@ public class PhTree16<T> implements PhTree<T> {
 			return null;
 		}
 
+		// Like in java.util.Map, a null value counts as absent. Returning it masked keeps the entry.
+		BiFunction<long[], T, T> fn = (k, v) -> v == null ? (T) maskNull(null) : remappingFunction.apply(k, v);
 		Object o = getRoot();
 		Node parentNode = null;
 		while (o instanceof Node) {
 			Node currentNode = (Node) o;
 			long hcPos = posInArray(key, currentNode.getPostLen());
-			o = currentNode.computeEntry(hcPos, key, parentNode, this, false, remappingFunction);
+			o = currentNode.computeEntry(hcPos, key, parentNode, this, false, fn);
 			parentNode = currentNode;
 			// Node: recurse
 			// Otherwise: return value
 		}
-		return (T) o;
+		return unmaskNull(o);
 	}
 
 	@SuppressWarnings("unchecked")

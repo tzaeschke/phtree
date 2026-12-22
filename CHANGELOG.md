@@ -23,6 +23,13 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   `remove(key, value)` to PH-Tree v16hd. With this, `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now
   also work with more than 60 (SF2: 30) dimensions.
   [#49](https://github.com/tzaeschke/phtree/pull/49)
+- Fixed handling of `null` values: `remove(key, value)` removed entries with a non-matching `null` value
+  (PH-Tree v13 and v16), and `putIfAbsent()` and `computeIfAbsent()` did not replace `null` (v16).
+  `put()` and `remove(key)` returned an internal object if the old value was `null` (v13, v13SP, v16 and
+  v16hd), and `replace(key, null, newValue)` did not replace `null` (v13).
+  `update()` made entries with a `null` value inaccessible (v13, v13SP, v16 and v16hd).
+  `computeIfPresent()` called the function for `null` values (v13 and v16).
+  [#50](https://github.com/tzaeschke/phtree/pull/50)
 
 ## 2.8.2 - 2025-02-02
 

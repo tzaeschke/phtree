@@ -314,8 +314,32 @@ public class TestIndexUpdate extends TestSuper {
     }
 
     @Test
+    public void testUpdateNullValue() {
+        for (PhTree<Integer> t : Arrays.<PhTree<Integer>>asList(
+                new PhTree13<>(3), new PhTree13SP<>(3), new PhTree16<>(3), new PhTree16HD<>(3))) {
+            String msg = t.getClass().getSimpleName();
+            long[] a = {1, 2, 3};
+            long[] b = {1000, 2, 3};
+            t.put(a, null);
+            t.put(new long[]{7, 7, 7}, 7);
+
+            assertNull(msg, t.update(a, b));
+            assertFalse(msg, t.contains(a));
+            assertTrue(msg, t.contains(b));
+            assertNull(msg, t.get(b));
+            assertEquals(msg, 2, t.size());
+
+            assertNull(msg, t.put(b, null));
+            assertNull(msg, t.remove(b));
+            assertFalse(msg, t.contains(b));
+            assertEquals(msg, 1, t.size());
+        }
+    }
+
+    @Test
     public void testUpdateKeepsSize() {
         // Small moves are mostly rewritten in place, large moves are removed and re-inserted.
+        // Some values are null.
         for (int dim : new int[]{2, 3, 10}) {
             for (PhTree<Integer> t : Arrays.<PhTree<Integer>>asList(
                     new PhTree13<>(dim), new PhTree13SP<>(dim), new PhTree16<>(dim),
@@ -327,7 +351,7 @@ public class TestIndexUpdate extends TestSuper {
                 while (keys.size() < 1000) {
                     long[] k = r.longs(dim, 0, 1000).toArray();
                     if (ref.add(asList(k))) {
-                        t.put(k, keys.size());
+                        t.put(k, valueOrNullOf(keys.size()));
                         keys.add(k);
                     }
                 }
@@ -344,17 +368,26 @@ public class TestIndexUpdate extends TestSuper {
                     if (ref.contains(asList(newKey))) {
                         continue;
                     }
-                    assertEquals(msg, id, (int) t.update(oldKey, newKey));
+                    assertEquals(msg, valueOrNullOf(id), t.update(oldKey, newKey));
                     ref.remove(asList(oldKey));
                     ref.add(asList(newKey));
                     keys.set(id, newKey);
                     assertEquals(msg, ref.size(), t.size());
                 }
                 for (int id = 0; id < keys.size(); id++) {
-                    assertEquals(msg, id, (int) t.get(keys.get(id)));
+                    assertEquals(msg, valueOrNullOf(id), t.get(keys.get(id)));
+                    assertTrue(msg, t.contains(keys.get(id)));
+                }
+                for (int id = 0; id < keys.size(); id++) {
+                    assertEquals(msg, valueOrNullOf(id), t.remove(keys.get(id)));
+                    assertEquals(msg, keys.size() - id - 1, t.size());
                 }
             }
         }
+    }
+
+    private static Integer valueOrNullOf(int id) {
+        return id % 3 == 0 ? null : (Integer) id;
     }
 
     private static List<Long> asList(long[] key) {

@@ -233,7 +233,6 @@ public class PhTree16HD<T> implements PhTree<T> {
 	}
 
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T put(long[] key, T value) {
 		long[] hcBuf = BitsHD.newArray(dims);
@@ -248,7 +247,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 			Node currentNode = (Node) o;
 			o = currentNode.doInsertIfMatching(key, nonNullValue, this, hcBuf);
 		}
-		return (T) o;
+		return unmaskNull(o);
     }
 
     private void insertRoot(long[] key, Object value, long[] hcBuf) {
@@ -288,7 +287,6 @@ public class PhTree16HD<T> implements PhTree<T> {
 	 * @param key key to insert
 	 * @return true if the value was found
 	 */
-	@SuppressWarnings("unchecked")
 	@Override
 	public T remove(long... key) {
 		long[] hcBuf = BitsHD.newArray(dims);
@@ -299,10 +297,9 @@ public class PhTree16HD<T> implements PhTree<T> {
 			o = currentNode.doIfMatching(key, false, parentNode, null, 0, this, hcBuf);
 			parentNode = currentNode;
 		}
-		return (T) o;
+		return unmaskNull(o);
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T update(long[] oldKey, long[] newKey) {
 		long[] hcBuf = BitsHD.newArray(dims);
@@ -324,7 +321,8 @@ public class PhTree16HD<T> implements PhTree<T> {
 		if (o == null) {
 			return null;
 		}
-		Object value = o == PhTreeHelper.NULL ? null : o;
+		// This is the stored object, i.e. a null value is masked.
+		Object value = o;
 
 		// The key was rewritten in place if the new key falls into the same slot of the leaf.
 		// Otherwise the entry was removed and has to be re-inserted.
@@ -338,7 +336,7 @@ public class PhTree16HD<T> implements PhTree<T> {
 				o = ((Node) o).doInsertIfMatching(newKey, value, this, hcBuf);
 			}
 		}
-		return (T) value;
+		return unmaskNull(value);
 	}
 
 	/** Reused by relocate() to avoid allocating it per call. Like the tree, this is not thread-safe. */
