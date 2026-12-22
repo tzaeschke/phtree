@@ -110,6 +110,7 @@ public class PhTreeMultiMapF2<T> {
      * @param value the value, must not be {@code null}
      * @return `true` (this implementation allows duplicate key/value entries)
      * @throws NullPointerException if the value is {@code null}
+     * @throws IllegalArgumentException if a key has the wrong number of dimensions
      */
     public boolean put(double[] key, T value) {
         Objects.requireNonNull(value);
@@ -317,12 +318,10 @@ public class PhTreeMultiMapF2<T> {
      * @param value  value
      * @param newKey new key
      * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
+     * @throws IllegalArgumentException if a key has the wrong number of dimensions
      */
     public boolean update(double[] oldKey, T value, double[] newKey) {
-        // Keys with a different length than the tree's dimension get their own array.
-        long[] lOld = oldKey.length == oldKeyBuffer.length ? oldKeyBuffer : new long[oldKey.length];
-        pre.pre(oldKey, lOld);
-        return relocateHandler.relocate(pht, lOld, pre(newKey), value);
+        return relocateHandler.relocate(pht, pre(oldKey, oldKeyBuffer), pre(newKey), value);
     }
 
     /**
@@ -530,9 +529,16 @@ public class PhTreeMultiMapF2<T> {
     }
 
     private long[] pre(double[] key) {
-        long[] lKey = new long[key.length];
-        pre.pre(key, lKey);
-        return lKey;
+        return pre(key, new long[oldKeyBuffer.length]);
+    }
+
+    private long[] pre(double[] key, long[] result) {
+        if (key.length != result.length) {
+            throw new IllegalArgumentException(
+                    "Wrong number of dimensions: " + key.length + ", expected: " + result.length);
+        }
+        pre.pre(key, result);
+        return result;
     }
 
     @SuppressWarnings("unchecked")

@@ -135,6 +135,7 @@ public class PhTreeMultiMapSF2<T> {
      * @param value the value, must not be {@code null}
      * @return `true` (this implementation allows duplicate key/value entries)
      * @throws NullPointerException if the value is {@code null}
+     * @throws IllegalArgumentException if a key has the wrong number of dimensions
      */
     public boolean put(double[] lower, double[] upper, T value) {
         Objects.requireNonNull(value);
@@ -352,13 +353,11 @@ public class PhTreeMultiMapSF2<T> {
      * @param newLower new lower left corner
      * @param newUpper new upper right corner
      * @return {@code true} if the value was found at the old key and moved, otherwise {@code false}.
+     * @throws IllegalArgumentException if a key has the wrong number of dimensions
      */
     public boolean update(double[] oldLower, double[] oldUpper, T value, double[] newLower, double[] newUpper) {
-        // Keys with a different length than the tree's dimension get their own array.
-        int len = oldLower.length * 2;
-        long[] lOld = len == oldKeyBuffer.length ? oldKeyBuffer : new long[len];
-        pre.pre(oldLower, oldUpper, lOld);
-        return relocateHandler.relocate(pht, lOld, pre(newLower, newUpper), value);
+        long[] oldKey = pre(oldLower, oldUpper, oldKeyBuffer);
+        return relocateHandler.relocate(pht, oldKey, pre(newLower, newUpper), value);
     }
 
     /**
@@ -527,9 +526,16 @@ public class PhTreeMultiMapSF2<T> {
     }
 
     private long[] pre(double[] lower, double[] upper) {
-        long[] lKey = new long[lower.length * 2];
-        pre.pre(lower, upper, lKey);
-        return lKey;
+        return pre(lower, upper, new long[dims * 2]);
+    }
+
+    private long[] pre(double[] lower, double[] upper, long[] result) {
+        if (lower.length != dims || upper.length != dims) {
+            throw new IllegalArgumentException("Wrong number of dimensions: " + lower.length + " and "
+                    + upper.length + ", expected: " + dims);
+        }
+        pre.pre(lower, upper, result);
+        return result;
     }
 
     @SuppressWarnings("unchecked")
