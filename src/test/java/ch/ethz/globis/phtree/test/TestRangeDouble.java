@@ -23,8 +23,10 @@ import org.junit.Test;
 
 import ch.ethz.globis.phtree.PhTreeSolidF;
 import ch.ethz.globis.phtree.PhTreeSolidF.PhEntrySF;
+import ch.ethz.globis.phtree.nv.PhTreeNV;
 import ch.ethz.globis.phtree.nv.PhTreeNVSolidF;
 import ch.ethz.globis.phtree.nv.PhTreeNVSolidF.PHREntry;
+import ch.ethz.globis.phtree.pre.PreProcessorRangeF;
 
 public class TestRangeDouble {
 
@@ -234,6 +236,16 @@ public class TestRangeDouble {
 		
 		assertEquals(0, ind.size());
 	}
-	
 
+	@Test
+	public void testQueryIntersectAllWithPreprocessor() {
+		pht = new PhTreeNVSolidF(PhTreeNV.create(4), new PreProcessorRangeF.Multiply(2, 1000));
+		pht.insert(e1);
+		pht.insert(e3);
+
+		List<PHREntry> list = pht.queryIntersectAll(new double[]{0, 0}, new double[]{5, 5});
+		assertEquals(1, list.size());
+		assertArrayEquals(e1.lower(), list.get(0).lower(), 1e-9);
+		assertArrayEquals(e1.upper(), list.get(0).upper(), 1e-9);
+	}
 }
