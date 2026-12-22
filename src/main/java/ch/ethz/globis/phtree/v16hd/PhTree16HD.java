@@ -20,6 +20,7 @@ package ch.ethz.globis.phtree.v16hd;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.align8;
 import static ch.ethz.globis.phtree.PhTreeHelper.debugCheck;
+import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
 import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 import static ch.ethz.globis.phtree.PhTreeHelperHD.posInArrayHD;
 
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 import ch.ethz.globis.phtree.PhDistance;
 import ch.ethz.globis.phtree.PhDistanceL;
@@ -405,6 +408,145 @@ public class PhTree16HD<T> implements PhTree<T> {
 				return true;
 			}
 			currentNode = (Node) v;
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	@Override
+	public T putIfAbsent(long[] key, T value) {
+		Object[] oldValue = new Object[1];
+		compute(key, (k, v) -> {
+			oldValue[0] = v;
+			// Returning null would remove the entry, so a null value has to be returned masked.
+			return v != null ? v : (T) maskNull(value);
+		});
+		return (T) oldValue[0];
+	}
+
+	@Override
+	public boolean remove(long[] key, T value) {
+		if (value == null) {
+			// computeIfPresent() ignores null values.
+			boolean exists = get(key) == null && contains(key);
+			if (exists) {
+				remove(key);
+			}
+			return exists;
+		}
+		boolean[] removed = new boolean[1];
+		computeIfPresent(key, (k, v) -> (removed[0] = value.equals(v)) ? null : v);
+		return removed[0];
+	}
+
+	@Override
+	public boolean replace(long[] key, T oldValue, T newValue) {
+		BSTEntry e = getValueEntry(key);
+		if (e == null || !Objects.equals(maskNull(oldValue), e.getValue())) {
+			return false;
+		}
+		e.setValue(maskNull(newValue));
+		return true;
+	}
+
+	@Override
+	public T replace(long[] key, T value) {
+		BSTEntry e = getValueEntry(key);
+		if (e == null) {
+			return null;
+		}
+		Object v = e.getValue();
+		e.setValue(maskNull(value));
+		return unmaskNull(v);
+	}
+
+	/**
+	 * @param key the key
+	 * @return the entry that holds the value of the key, or {@code null} if the key does not exist
+	 */
+	private BSTEntry getValueEntry(long[] key) {
+		long[] hcBuf = BitsHD.newArray(dims);
+		Node currentNode = getRoot();
+		while (currentNode != null) {
+			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, key);
+			if (e == null || !(e.getValue() instanceof Node)) {
+				return e;
+			}
+			currentNode = (Node) e.getValue();
+		}
+		return null;
+	}
+
+	@Override
+	public T computeIfAbsent(long[] key, Function<long[], ? extends T> mappingFunction) {
+		return compute(key, true, false, (k, v) -> mappingFunction.apply(k));
+	}
+
+	@Override
+	public T computeIfPresent(long[] key, BiFunction<long[], ? super T, ? extends T> remappingFunction) {
+		return compute(key, false, true, remappingFunction);
+	}
+
+	@Override
+	public T compute(long[] key, BiFunction<long[], ? super T, ? extends T> remappingFunction) {
+		return compute(key, true, true, remappingFunction);
+	}
+
+	/**
+	 * Shared implementation of the compute methods.
+	 * @param key the key
+	 * @param ifAbsent whether to call the function if the key does not exist or its value is
+	 *                 {@code null}
+	 * @param ifPresent whether to call the function if the key has a value other than {@code null}.
+	 *                  If {@code false}, the function cannot remove an entry.
+	 * @param fn the function. Its second argument is the current value, or {@code null} if the key
+	 *           does not exist. If it returns {@code null}, the entry is removed or not created.
+	 * @return the new value, or the current value if the function was not called
+	 */
+	private T compute(long[] key, boolean ifAbsent, boolean ifPresent,
+			BiFunction<long[], ? super T, ? extends T> fn) {
+		long[] hcBuf = BitsHD.newArray(dims);
+		if (getRoot() == null) {
+			T newValue = ifAbsent ? fn.apply(key, null) : null;
+			if (newValue != null) {
+				insertRoot(key, newValue, hcBuf);
+			}
+			return newValue;
+		}
+
+		Node currentNode = getRoot();
+		Node parentNode = null;
+		while (true) {
+			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, key);
+			if (e == null) {
+				// Not found
+				T newValue = ifAbsent ? fn.apply(key, null) : null;
+				if (newValue != null) {
+					// This also splits a conflicting entry if necessary.
+					currentNode.doInsertIfMatching(key, newValue, this, hcBuf);
+				}
+				return newValue;
+			}
+			Object v = e.getValue();
+			if (v instanceof Node) {
+				parentNode = currentNode;
+				currentNode = (Node) v;
+				continue;
+			}
+			T oldValue = unmaskNull(v);
+			// Like in java.util.Map, computeIfAbsent() and computeIfPresent() treat a null value as absent.
+			if (oldValue != null ? !ifPresent : !ifAbsent) {
+				return oldValue;
+			}
+			T newValue = fn.apply(key, oldValue);
+			if (newValue != null) {
+				e.setValue(newValue);
+			} else if (ifPresent) {
+				// This also merges the node into its parent if necessary.
+				currentNode.doIfMatching(key, false, parentNode, null, 0, this, hcBuf);
+			}
+			return newValue;
 		}
 	}
 

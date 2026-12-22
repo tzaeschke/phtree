@@ -3,8 +3,6 @@
 ## Unreleased
 
 TODO Fix array too large problem
-TODO add compute to 16HD -> Improve relocate()?
-TODO Multimaps don't work on v16hd (dim > 60, or > 30 for SF2): their put() needs compute()
 TODO Fix key length in TestMultiMapF2.testCRUD and TestMultiMapSolidF2.testCRUD (2D multimap, 3D keys),
  -> then remove the key-length fallback in the multimaps' update()
 TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
@@ -21,6 +19,10 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   [#47](https://github.com/tzaeschke/phtree/pull/47)
 - `update()` no longer allocates on every call (PH-Tree v13, v13SP, v16 and v16hd).
   [#48](https://github.com/tzaeschke/phtree/pull/48)
+- Added `compute()`, `computeIfAbsent()`, `computeIfPresent()`, `putIfAbsent()`, `replace()` and
+  `remove(key, value)` to PH-Tree v16hd. With this, `PhTreeMultiMapF2` and `PhTreeMultiMapSF2` now
+  also work with more than 60 (SF2: 30) dimensions.
+  [#49](https://github.com/tzaeschke/phtree/pull/49)
 
 ## 2.8.2 - 2025-02-02
 

@@ -22,6 +22,7 @@ import ch.ethz.globis.phtree.PhTreeF;
 import ch.ethz.globis.phtree.test.util.TestSuper;
 import ch.ethz.globis.phtree.v13.PhTree13;
 import ch.ethz.globis.phtree.v16.PhTree16;
+import ch.ethz.globis.phtree.v16hd.PhTree16HD;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -49,6 +50,7 @@ public class TestJava8MapAPIFloat extends TestSuper {
         return Arrays.asList(new Object[][] {
             { (IntFunction<PhTreeF<?>>) (dim) -> PhTreeF.wrap(new PhTree13<>(dim)) },
             { (IntFunction<PhTreeF<?>>) (dim) -> PhTreeF.wrap(new PhTree16<>(dim)) },
+            { (IntFunction<PhTreeF<?>>) (dim) -> PhTreeF.wrap(new PhTree16HD<>(dim)) },
         });
     }
     

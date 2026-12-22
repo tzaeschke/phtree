@@ -28,6 +28,78 @@ public class TestMultiMapSolidF2 {
         return PhTreeMultiMapSF2.create(dim);
     }
 
+    /**
+     * With more than 30 dimensions the multimap uses a PhTree16HD, which needs compute().
+     */
+    @Test
+    public void testCRUD_HighDim() {
+        final int DIM = 31;
+        PhTreeMultiMapSF2<Integer> idx = newTree(DIM);
+        Random rnd = new Random(0);
+        List<double[]> keys = new ArrayList<>();
+        int id = 0;
+        for (int i = 0; i < 200; i++) {
+            double[] vLo = new double[DIM];
+            for (int j = 0; j < DIM; j++) {
+                vLo[j] = rnd.nextInt(4);
+            }
+            keys.add(vLo);
+            for (int x = 0; x < 3; x++) {
+                assertTrue(idx.put(vLo, vLo, id++));
+            }
+        }
+        assertEquals(keys.size() * 3, idx.size());
+        id = 0;
+        for (double[] v : keys) {
+            for (int x = 0; x < 3; x++) {
+                assertTrue(idx.contains(v, v, id));
+                assertTrue(idx.remove(v, v, id++));
+            }
+        }
+        assertEquals(0, idx.size());
+    }
+
+    /**
+     * Queries and update() on a multimap that uses a PhTree16HD.
+     */
+    @Test
+    public void testQueriesAndUpdate_HighDim() {
+        final int DIM = 31;
+        final int N = 600;
+        PhTreeMultiMapSF2<Integer> idx = newTree(DIM);
+        Random rnd = new Random(0);
+        double[][] lower = new double[N / 3][DIM];
+        double[][] upper = new double[N / 3][DIM];
+        for (int i = 0; i < lower.length; i++) {
+            for (int j = 0; j < DIM; j++) {
+                lower[i][j] = rnd.nextInt(4);
+                upper[i][j] = lower[i][j] + rnd.nextInt(3);
+            }
+        }
+        Set<Integer> expected = new HashSet<>();
+        for (int id = 0; id < N; id++) {
+            idx.put(lower[id / 3], upper[id / 3], id);
+            if (lower[id / 3][0] <= 1) {
+                expected.add(id);
+            }
+        }
+
+        double[] min = new double[DIM];
+        double[] max = new double[DIM];
+        Arrays.fill(max, 9);
+        max[0] = 1;
+        Set<Integer> found = new HashSet<>();
+        idx.queryIntersect(min, max).forEachRemaining(found::add);
+        assertEquals(expected, found);
+
+        for (int id = 0; id < N; id++) {
+            int to = (id * 7) % lower.length;
+            assertTrue(idx.update(lower[id / 3], upper[id / 3], id, lower[to], upper[to]));
+            assertTrue(idx.contains(lower[to], upper[to], id));
+            assertEquals(N, idx.size());
+        }
+    }
+
     @Test
     public void testCRUD() {
         PhTreeMultiMapSF2<Integer> idx = newTree(2);
