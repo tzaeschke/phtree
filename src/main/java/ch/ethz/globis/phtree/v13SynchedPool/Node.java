@@ -121,20 +121,28 @@ public class Node {
 		return new Node();
 	}
 
-	private void initNode(int infixLenClassic, int postLenClassic, int dims) {
+	private void initNode(int infixLenClassic, int postLenClassic, int dims, int nEntries) {
 		this.infixLenStored = (byte) (infixLenClassic + 1);
 		this.postLenStored = (byte) (postLenClassic + 1);
 		this.entryCnt = 0;
 		this.ind = null;
 		this.isHC = false;
-		int size = calcArraySizeTotalBits(2, dims);
+		int size = calcArraySizeTotalBits(nEntries, dims);
 		this.ba = Bits.arrayCreate(size);
-		this.values = Refs.arrayCreate(2);
+		this.values = Refs.arrayCreate(nEntries);
 	}
 
-	static Node createNode(int dims, int infixLenClassic, int postLenClassic) {
+	/**
+	 * @param dims dimensions
+	 * @param infixLenClassic infix length
+	 * @param postLenClassic postfix length
+	 * @param nEntries the number of entries that will be added right away: 1 for a new root node,
+	 *                 otherwise 2. This determines the size of the arrays.
+	 * @return a new empty node
+	 */
+	static Node createNode(int dims, int infixLenClassic, int postLenClassic, int nEntries) {
 		Node n = NodePool.getNode();
-		n.initNode(infixLenClassic, postLenClassic, dims);
+		n.initNode(infixLenClassic, postLenClassic, dims, nEntries);
 		return n;
 	}
 
@@ -417,7 +425,7 @@ public class Node {
         //determine length of infix
         int newLocalInfLen = getPostLen() - mcb;
         int newPostLen = mcb-1;
-        Node newNode = createNode(key1.length, newLocalInfLen, newPostLen);
+        Node newNode = createNode(key1.length, newLocalInfLen, newPostLen, 2);
 
         long posSub1 = posInArray(key1, newPostLen);
         long posSub2 = posInArray(key2, newPostLen);

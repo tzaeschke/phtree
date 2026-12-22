@@ -10,17 +10,22 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Random;
 
 import org.junit.Test;
 
+import ch.ethz.globis.phtree.PhTree;
 import ch.ethz.globis.phtree.nv.PhTreeNV;
 import ch.ethz.globis.phtree.nv.PhTreeVProxy;
 import ch.ethz.globis.phtree.test.util.TestSuper;
 import ch.ethz.globis.phtree.test.util.TestUtil;
 import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
+import ch.ethz.globis.phtree.v13.PhTree13;
+import ch.ethz.globis.phtree.v13SynchedPool.PhTree13SP;
 
 public class TestIndexInsertion extends TestSuper {
 
@@ -440,5 +445,43 @@ public class TestIndexInsertion extends TestSuper {
 		//i.printTree();
 		i.insert(181670012, 3271367910L, 2679941640L);
 		assertExists(i, 3925440664L, 684358198, 1584853918);
+	}
+
+	/**
+	 * getStats() prints "Array too large" if a node has allocated more space than necessary. This
+	 * used to happen if the root node had only one entry, i.e. a single value or a single sub-node.
+	 */
+	@Test
+	public void testArraySizeOfNodes() {
+		PrintStream err = System.err;
+		ByteArrayOutputStream messages = new ByteArrayOutputStream();
+		System.setErr(new PrintStream(messages, true));
+		try {
+			for (int dim : new int[]{1, 2, 3, 6, 10}) {
+				checkArraySizeOfNodes(new PhTree13<>(dim), messages);
+				checkArraySizeOfNodes(new PhTree13SP<>(dim), messages);
+			}
+		} finally {
+			System.setErr(err);
+		}
+	}
+
+	private void checkArraySizeOfNodes(PhTree<Integer> tree, ByteArrayOutputStream messages) {
+		String msg = tree.getClass().getSimpleName() + " dim=" + tree.getDim();
+		Random r = new Random(tree.getDim());
+		ArrayList<long[]> keys = new ArrayList<>();
+		for (int i = 0; i < 200; i++) {
+			// All keys are positive, so the root node has only one sub-node.
+			long[] key = r.longs(tree.getDim(), 0, 1L << 40).toArray();
+			keys.add(key);
+			tree.put(key, i);
+			tree.getStats();
+			assertFalse("put: " + msg, messages.toString().contains("Array too large"));
+		}
+		for (long[] key : keys) {
+			tree.remove(key);
+			tree.getStats();
+			assertFalse("remove: " + msg, messages.toString().contains("Array too large"));
+		}
 	}
 }

@@ -230,7 +230,7 @@ public class PhTree13SP<T> implements PhTree<T> {
     }
 
     private void insertRoot(long[] key, Object value) {
-        root = Node.createNode(dims, 0, DEPTH_64-1);
+        root = Node.createNode(dims, 0, DEPTH_64-1, 1);
         long pos = posInArray(key, root.getPostLen());
         root.addPostPIN(pos, -1, key, value);
         increaseNrEntries();

@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-TODO Fix array too large problem
 TODO Fix key length in TestMultiMapF2.testCRUD and TestMultiMapSolidF2.testCRUD (2D multimap, 3D keys),
  -> then remove the key-length fallback in the multimaps' update()
 TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
@@ -35,11 +34,15 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   [#51](https://github.com/tzaeschke/phtree/pull/51)
 - `PhTreeMultiMapF2.put()` and `PhTreeMultiMapSF2.put()` now reject `null` values. They were counted in
   `size()` but not always stored.
-  [#52](https://github.com/tzaeschke/phtree/pull/52)
-- Fixed `compute()`, `computeIfAbsent()`, `computeIfPresent()`, `putIfAbsent()` and `replace()` in
+   Fixed `compute()`, `computeIfAbsent()`, `computeIfPresent()`, `putIfAbsent()` and `replace()` in
   `PhTreeMultiMapF2` and `PhTreeMultiMapSF2`: they lost or duplicated values if a key had less than two
   values. `clear()` now also resets `size()`.
   [#52](https://github.com/tzaeschke/phtree/pull/52)
+- Fixed "Array too large" in `getStats()` in PH-Tree v13 and v13SP caused by roots allocating too much.
+  Fixed stale references to removed entries in pooled objects that could prevent garbage collection
+  and caused wrong results and warnings in `getStats()`.
+  Improved memory usage when entries are added or removed by reusing arrays.
+  [#53](https://github.com/tzaeschke/phtree/pull/53)
 
 ## 2.8.2 - 2025-02-02
 
