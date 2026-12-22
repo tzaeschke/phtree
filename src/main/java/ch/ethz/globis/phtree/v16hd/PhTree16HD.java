@@ -20,6 +20,7 @@ package ch.ethz.globis.phtree.v16hd;
 
 import static ch.ethz.globis.phtree.PhTreeHelper.align8;
 import static ch.ethz.globis.phtree.PhTreeHelper.debugCheck;
+import static ch.ethz.globis.phtree.PhTreeHelper.maskNull;
 import static ch.ethz.globis.phtree.PhTreeHelper.unmaskNull;
 import static ch.ethz.globis.phtree.PhTreeHelperHD.posInArrayHD;
 
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 import ch.ethz.globis.phtree.PhDistance;
 import ch.ethz.globis.phtree.PhDistanceL;
@@ -405,6 +408,148 @@ public class PhTree16HD<T> implements PhTree<T> {
 				return true;
 			}
 			currentNode = (Node) v;
+		}
+	}
+
+	@Override
+	public T putIfAbsent(long[] key, T value) {
+		long[] hcBuf = BitsHD.newArray(dims);
+		if (getRoot() == null) {
+			insertRoot(key, maskNull(value), hcBuf);
+			return null;
+		}
+
+		Node currentNode = getRoot();
+		while (true) {
+			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, key);
+			if (e == null) {
+				// The node keeps the hc-position array, so it must not be the reused buffer.
+				currentNode.doInsertIfMatching(key, maskNull(value), this, BitsHD.newArray(dims));
+				return null;
+			}
+			Object v = e.getValue();
+			if (!(v instanceof Node)) {
+				return unmaskNull(v);
+			}
+			currentNode = (Node) v;
+		}
+	}
+
+	@Override
+	public boolean remove(long[] key, T value) {
+		boolean[] removed = new boolean[1];
+		computeIfPresent(key, (k, v) -> (removed[0] = Objects.equals(v, value)) ? null : v);
+		return removed[0];
+	}
+
+	@Override
+	public boolean replace(long[] key, T oldValue, T newValue) {
+		BSTEntry e = getValueEntry(key);
+		if (e == null || !Objects.equals(maskNull(oldValue), e.getValue())) {
+			return false;
+		}
+		e.setValue(maskNull(newValue));
+		return true;
+	}
+
+	@Override
+	public T replace(long[] key, T value) {
+		BSTEntry e = getValueEntry(key);
+		if (e == null) {
+			return null;
+		}
+		Object v = e.getValue();
+		e.setValue(maskNull(value));
+		return unmaskNull(v);
+	}
+
+	/**
+	 * @param key the key
+	 * @return the entry that holds the value of the key, or {@code null} if the key does not exist
+	 */
+	private BSTEntry getValueEntry(long[] key) {
+		long[] hcBuf = BitsHD.newArray(dims);
+		Node currentNode = getRoot();
+		while (currentNode != null) {
+			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, key);
+			if (e == null || !(e.getValue() instanceof Node)) {
+				return e;
+			}
+			currentNode = (Node) e.getValue();
+		}
+		return null;
+	}
+
+	@Override
+	public T computeIfAbsent(long[] key, Function<long[], ? extends T> mappingFunction) {
+		return compute(key, true, false, (k, v) -> mappingFunction.apply(k));
+	}
+
+	@Override
+	public T computeIfPresent(long[] key, BiFunction<long[], ? super T, ? extends T> remappingFunction) {
+		return compute(key, false, true, remappingFunction);
+	}
+
+	@Override
+	public T compute(long[] key, BiFunction<long[], ? super T, ? extends T> remappingFunction) {
+		return compute(key, true, true, remappingFunction);
+	}
+
+	/**
+	 * Shared implementation of the compute methods.
+	 * @param key the key
+	 * @param ifAbsent whether to call the function if the key does not exist
+	 * @param ifPresent whether to call the function if the key exists
+	 * @param fn the function. Its second argument is the current value, or {@code null} if the key
+	 *           does not exist. If it returns {@code null}, the entry is removed or not created.
+	 * @return the new value, or the current value if the function was not called
+	 */
+	private T compute(long[] key, boolean ifAbsent, boolean ifPresent,
+			BiFunction<long[], ? super T, ? extends T> fn) {
+		long[] hcBuf = BitsHD.newArray(dims);
+		if (getRoot() == null) {
+			T newValue = ifAbsent ? fn.apply(key, null) : null;
+			if (newValue != null) {
+				insertRoot(key, newValue, hcBuf);
+			}
+			return newValue;
+		}
+
+		Node currentNode = getRoot();
+		Node parentNode = null;
+		while (true) {
+			posInArrayHD(key, currentNode.getPostLen(), hcBuf);
+			BSTEntry e = currentNode.getEntry(hcBuf, key);
+			if (e == null) {
+				// Not found
+				T newValue = ifAbsent ? fn.apply(key, null) : null;
+				if (newValue != null) {
+					// This also splits a conflicting entry if necessary.
+					// The node keeps the hc-position array, so it must not be the reused buffer.
+					currentNode.doInsertIfMatching(key, newValue, this, BitsHD.newArray(dims));
+				}
+				return newValue;
+			}
+			Object v = e.getValue();
+			if (v instanceof Node) {
+				parentNode = currentNode;
+				currentNode = (Node) v;
+				continue;
+			}
+			T oldValue = unmaskNull(v);
+			if (!ifPresent) {
+				return oldValue;
+			}
+			T newValue = fn.apply(key, oldValue);
+			if (newValue == null) {
+				// This also merges the node into its parent if necessary.
+				currentNode.doIfMatching(key, false, parentNode, null, 0, this, hcBuf);
+			} else {
+				e.setValue(newValue);
+			}
+			return newValue;
 		}
 	}
 

@@ -175,6 +175,37 @@ public class TestMultiMapF2 {
     }
 
 
+    /**
+     * With more than 60 dimensions the multimap uses a PhTree16HD, which needs compute().
+     */
+    @Test
+    public void testCRUD_HighDim() {
+        final int DIM = 70;
+        PhTreeMultiMapF2<Integer> idx = newTree(DIM);
+        Random R = new Random(0);
+        List<double[]> keys = new ArrayList<>();
+        int id = 0;
+        for (int i = 0; i < 200; i++) {
+            double[] v = new double[DIM];
+            for (int j = 0; j < DIM; j++) {
+                v[j] = R.nextInt(4);
+            }
+            keys.add(v);
+            for (int x = 0; x < 3; x++) {
+                assertTrue(idx.put(v, id++));
+            }
+        }
+        assertEquals(keys.size() * 3, idx.size());
+        id = 0;
+        for (double[] v : keys) {
+            for (int x = 0; x < 3; x++) {
+                assertTrue(idx.contains(v, id));
+                assertTrue(idx.remove(v, id++));
+            }
+        }
+        assertEquals(0, idx.size());
+    }
+
     @Test
     public void testRangeQuery() {
         PhTreeMultiMapF2<double[]> idx = newTree(2);
