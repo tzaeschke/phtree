@@ -20,12 +20,15 @@
 package ch.ethz.globis.phtree.test;
 
 import ch.ethz.globis.phtree.PhTreeHelper;
+import ch.ethz.globis.phtree.util.unsynced.ObjectArrayPool;
 import ch.ethz.globis.phtree.util.unsynced.ObjectPool;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ObjectPoolTest {
@@ -106,6 +109,27 @@ public class ObjectPoolTest {
 		Object test3 = pool.get();
 		assertFalse(test == test2);
 		assertFalse(test == test3);
+	}
+
+	/** The unused end of the array must not refer to removed or moved entries. */
+	@Test
+	public void testRemoveSpaceAtPosClearsUnusedSlots() {
+		ObjectArrayPool<Object> pool = ObjectArrayPool.create();
+		for (int size = 1; size <= 20; size++) {
+			for (int pos = 0; pos < size; pos++) {
+				Object[] values = pool.arrayCreate(size);
+				for (int i = 0; i < size; i++) {
+					values[i] = i;
+				}
+				Object[] result = pool.removeSpaceAtPos(values, pos, size - 1);
+				for (int i = 0; i < size - 1; i++) {
+					assertEquals(i < pos ? i : i + 1, result[i]);
+				}
+				for (int i = size - 1; i < result.length; i++) {
+					assertNull(result[i]);
+				}
+			}
+		}
 	}
 
 }

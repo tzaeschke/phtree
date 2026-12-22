@@ -30,6 +30,9 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   `update()` made entries with a `null` value inaccessible (v13, v13SP, v16 and v16hd).
   `computeIfPresent()` called the function for `null` values (v13 and v16).
   [#50](https://github.com/tzaeschke/phtree/pull/50)
+- Fixed stale references to removed entries in PH-Tree v13. They could prevent garbage collection and
+  made `getStats()` count some nodes twice.
+  [#51](https://github.com/tzaeschke/phtree/pull/51)
 
 ## 2.8.2 - 2025-02-02
 
