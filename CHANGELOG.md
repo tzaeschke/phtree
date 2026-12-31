@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
- -> Should avoid a lot of conversion.
-
 - Added `PhTreeMultiMapSF2`, a multimap for solids (boxes).
   It is called `SF2` because it is analogous to `PhTreeMultiMapF2`.
   [#45](https://github.com/tzaeschke/phtree/pull/45)
@@ -57,6 +54,10 @@ TODO getAllPairs function (with callback, e.g. for getGeomActive()?)
   and `query()` could miss entries with negative keys. `put()` could return the new value instead of the old one.
   Fixed `queryAll()` with a maximum result count of 0: it could return one entry (PH-Tree v13 and v13SP).
   [#56](https://github.com/tzaeschke/phtree/pull/56)
+- Added three methods to `PhTreeMultiMapSF2` to find all pairs of intersecting boxes, optionally without boxes that only
+  touch each other: `getAllPairsCombined()`, `getAllPairsTraversal()` and `getAllPairsIterator()`. They use different
+  algorithms. `getAllPairs()` returns only pairs with at least one active value.
+  [#57](https://github.com/tzaeschke/phtree/pull/57)
 
 ## 2.8.2 - 2025-02-02
 

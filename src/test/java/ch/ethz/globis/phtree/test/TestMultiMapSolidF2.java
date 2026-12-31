@@ -11,14 +11,16 @@ import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhExtentSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhIteratorSF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhKnnQuerySF;
 import ch.ethz.globis.phtree.PhTreeMultiMapSF2.PhQuerySF;
-import ch.ethz.globis.phtree.pre.PreProcessorRangeF;
 import ch.ethz.globis.phtree.util.BitTools;
 import ch.ethz.globis.phtree.util.Bits;
+import ch.ethz.globis.phtree.pre.PreProcessorRangeF;
 import ch.ethz.globis.phtree.util.PhTreeStats;
 import org.junit.Test;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 import static org.junit.Assert.*;
 
@@ -876,6 +878,95 @@ public class TestMultiMapSolidF2 {
         it.next();
         assertThrows(UnsupportedOperationException.class, it::remove);
         assertEquals(Arrays.asList(expected), values);
+    }
+
+    @Test
+    public void testGetAllPairs() {
+        // The internal tree has 2 * dim dimensions, this covers PH-Tree v13, v16 and v16hd.
+        for (int dim : new int[]{1, 2, 3, 5, 31}) {
+            testGetAllPairs(newTree(dim));
+            testGetAllPairs(PhTreeMultiMapSF2.create(dim, new PreProcessorRangeF.Multiply(dim, 1000)));
+        }
+    }
+
+    private void testGetAllPairs(PhTreeMultiMapSF2<Integer> tree) {
+        int dim = tree.getDim();
+        Random r = new Random(dim);
+        List<double[]> lower = new ArrayList<>();
+        List<double[]> upper = new ArrayList<>();
+        Set<String> all = new HashSet<>();
+        Set<String> active = new HashSet<>();
+        Set<String> overlapping = new HashSet<>();
+        checkAllPairs(tree, all, all);
+
+        for (int i = 0; i < 1000; i++) {
+            if (i % 5 == 4) {
+                // identical box
+                int other = r.nextInt(i);
+                lower.add(lower.get(other));
+                upper.add(upper.get(other));
+            } else {
+                // Integer coordinates, so many boxes only touch each other.
+                // Mostly positive, so that some nodes below the root are larger than a group in BoxPairGroupFinder.
+                double[] lo = r.ints(dim, -10, 90).asDoubleStream().toArray();
+                lower.add(lo);
+                upper.add(Arrays.stream(lo).map(x -> x + r.nextInt(dim < 5 ? 10 : 100)).toArray());
+            }
+            tree.put(lower.get(i), upper.get(i), i);
+            for (int j = 0; j < i; j++) {
+                if (intersects(lower.get(i), upper.get(i), lower.get(j), upper.get(j))) {
+                    all.add(j + "/" + i);
+                    if (i % 10 == 0 || j % 10 == 0) {
+                        active.add(j + "/" + i);
+                    }
+                    if (overlaps(lower.get(i), upper.get(i), lower.get(j), upper.get(j))) {
+                        overlapping.add(j + "/" + i);
+                    }
+                }
+            }
+        }
+        assertFalse(active.isEmpty());
+        assertTrue(overlapping.size() < all.size());
+
+        checkAllPairs(tree, all, overlapping);
+        assertEquals(all, collectPairs(callback -> tree.getAllPairs(x -> true, callback)));
+        assertEquals(active, collectPairs(callback -> tree.getAllPairs(x -> x % 10 == 0, callback)));
+        assertEquals(Collections.emptySet(), collectPairs(callback -> tree.getAllPairs(x -> false, callback)));
+    }
+
+    private void checkAllPairs(PhTreeMultiMapSF2<Integer> tree, Set<String> all, Set<String> overlapping) {
+        for (boolean includeTouching : new boolean[]{true, false}) {
+            Set<String> expected = includeTouching ? all : overlapping;
+            assertEquals(expected, collectPairs(callback -> tree.getAllPairsCombined(includeTouching, callback)));
+            assertEquals(expected, collectPairs(callback -> tree.getAllPairsTraversal(includeTouching, callback)));
+            assertEquals(expected, collectPairs(callback -> tree.getAllPairsIterator(includeTouching, callback)));
+        }
+    }
+
+    private Set<String> collectPairs(Consumer<BiConsumer<Integer, Integer>> getAllPairs) {
+        Set<String> pairs = new HashSet<>();
+        getAllPairs.accept((a, b) ->
+                assertTrue("Duplicate: " + a + "/" + b, pairs.add(Math.min(a, b) + "/" + Math.max(a, b))));
+        return pairs;
+    }
+
+    /** Same as intersects(), but touching is not sufficient. */
+    private static boolean overlaps(double[] lower1, double[] upper1, double[] lower2, double[] upper2) {
+        for (int d = 0; d < lower1.length; d++) {
+            if (lower1[d] >= upper2[d] || lower2[d] >= upper1[d]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean intersects(double[] lower1, double[] upper1, double[] lower2, double[] upper2) {
+        for (int d = 0; d < lower1.length; d++) {
+            if (lower1[d] > upper2[d] || lower2[d] > upper1[d]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Test

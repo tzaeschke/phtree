@@ -25,14 +25,21 @@ import ch.ethz.globis.phtree.PhTree.PhKnnQuery;
 import ch.ethz.globis.phtree.PhTree.PhQuery;
 import ch.ethz.globis.phtree.pre.PreProcessorRangeF;
 import ch.ethz.globis.phtree.util.MutableInt;
+import ch.ethz.globis.phtree.util.BoxPairJoin;
 import ch.ethz.globis.phtree.util.MutableRef;
 import ch.ethz.globis.phtree.util.PhIteratorBase;
 import ch.ethz.globis.phtree.util.PhTreeStats;
 import ch.ethz.globis.phtree.util.unsynced.ObjectPool;
+import ch.ethz.globis.phtree.v13.BoxPairFinder;
+import ch.ethz.globis.phtree.v13.BoxPairGroupFinder;
+import ch.ethz.globis.phtree.v13.PhIteratorBoxPairs;
+import ch.ethz.globis.phtree.v13.PhTree13;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * k-dimensional index (quad-/oct-/n-tree). Supports key/value pairs.
@@ -306,6 +313,213 @@ public class PhTreeMultiMapSF2<T> {
         pre.pre(qMIN, lower, lLow);
         pre.pre(upper, qMAX, lUpp);
         return new PhQuerySF<>(pht.query(lLow, lUpp), dims, pre, true);
+    }
+
+    /**
+     * Find all pairs of values whose boxes intersect, for example for collision detection.
+     * This is faster than calling {@link #queryIntersect(double[], double[])} for every box.
+     * <p>
+     * Every pair is reported once, i.e. either as (a, b) or as (b, a). Values with identical boxes are also
+     * reported as pairs. The order of the pairs is undefined.
+     * <p>
+     * There are three methods with the same result. This one compares groups of boxes with each other. It is usually the
+     * fastest, but it needs additional memory, especially with four or more dimensions where it copies all boxes.
+     *
+     * @param includeTouching whether boxes intersect if they only touch each other, for example if one box ends at 5.0
+     *                        and the other one starts at 5.0. If this is {@code false}, the boxes must overlap by more
+     *                        than that in every dimension.
+     * @param callback        called for every pair. It must not modify the tree.
+     * @see #getAllPairsTraversal(boolean, BiConsumer)
+     * @see #getAllPairsIterator(boolean, BiConsumer)
+     * @see #getAllPairs(Predicate, BiConsumer)
+     */
+    public void getAllPairsCombined(boolean includeTouching, BiConsumer<? super T, ? super T> callback) {
+        if (pht instanceof PhTree13 && dims <= 3) {
+            BoxPairGroupFinder.findAll((PhTree13<Object>) pht, includeTouching,
+                    v -> reportPairs(v, callback), (v1, v2) -> reportPairs(v1, v2, callback));
+        } else {
+            BoxPairJoin.findAll(pht, includeTouching,
+                    v -> reportPairs(v, callback), (v1, v2) -> reportPairs(v1, v2, callback));
+        }
+    }
+
+    /**
+     * Same as {@link #getAllPairsCombined(boolean, BiConsumer)}, but traverses the tree once and compares every box with
+     * a list of previously visited boxes. With four or more dimensions, this executes one query per box instead.
+     *
+     * @param includeTouching whether boxes intersect if they only touch each other
+     * @param callback        called for every pair. It must not modify the tree.
+     */
+    public void getAllPairsTraversal(boolean includeTouching, BiConsumer<? super T, ? super T> callback) {
+        if (pht instanceof PhTree13) {
+            BoxPairFinder.findAll((PhTree13<Object>) pht, includeTouching,
+                    v -> reportPairs(v, callback), (v1, v2) -> reportPairs(v1, v2, callback));
+        } else {
+            findAllPairs(null, includeTouching, callback);
+        }
+    }
+
+    /**
+     * Same as {@link #getAllPairsCombined(boolean, BiConsumer)}, but uses {@link PhIteratorBoxPairs}. This needs almost
+     * no additional memory. With four or more dimensions, this executes one query per box instead.
+     *
+     * @param includeTouching whether boxes intersect if they only touch each other
+     * @param callback        called for every pair. It must not modify the tree.
+     */
+    public void getAllPairsIterator(boolean includeTouching, BiConsumer<? super T, ? super T> callback) {
+        if (pht instanceof PhTree13) {
+            PhIteratorBoxPairs<Object> it =
+                    new PhIteratorBoxPairs<>((PhTree13<Object>) pht, includeTouching, v -> v instanceof ArrayList);
+            while (it.hasNext()) {
+                PhIteratorBoxPairs.Pair<Object> pair = it.nextReuse();
+                Object v1 = pair.first();
+                Object v2 = pair.second();
+                if (v1 == v2 && v1 instanceof ArrayList) {
+                    reportPairs(v1, callback);
+                } else {
+                    reportPairs(v1, v2, callback);
+                }
+            }
+        } else {
+            findAllPairs(null, includeTouching, callback);
+        }
+    }
+
+    /**
+     * Same as {@link #getAllPairsCombined(boolean, BiConsumer)}, but only reports pairs with at least one active value.
+     * For example, there is no need to check two objects for a collision if neither of them has moved.
+     * This is useful if few values are active, because only these values require a query.
+     *
+     * @param isActive returns {@code true} if a value is active. It can be called repeatedly for the same value.
+     * @param callback called for every pair. It must not modify the tree.
+     */
+    public void getAllPairs(Predicate<? super T> isActive, BiConsumer<? super T, ? super T> callback) {
+        findAllPairs(Objects.requireNonNull(isActive), true, callback);
+    }
+
+    private void findAllPairs(Predicate<? super T> isActive, boolean includeTouching,
+                              BiConsumer<? super T, ? super T> callback) {
+        // This works directly on the internal keys, i.e. there is no conversion from/to double.
+        long[] min = new long[dims * 2];
+        long[] max = new long[dims * 2];
+        pre.pre(qMIN, qMAX, min);
+        pre.pre(qMIN, qMAX, max);
+        PhQuery<Object> query = null;
+        PhExtent<Object> extent = pht.queryExtent();
+        while (extent.hasNext()) {
+            PhEntry<Object> entry = extent.nextEntryReuse();
+            long[] key = entry.getKey();
+            List<T> values = toList(entry.getValue());
+
+            // Pairs with identical boxes
+            boolean intersectsSelf = includeTouching || hasVolume(key);
+            boolean hasActive = isActive == null;
+            for (int i = 0; i < values.size(); i++) {
+                T a = values.get(i);
+                boolean isActiveA = isActive == null || isActive.test(a);
+                hasActive |= isActiveA;
+                for (int j = i + 1; j < values.size(); j++) {
+                    if (intersectsSelf && (isActiveA || isActive.test(values.get(j)))) {
+                        callback.accept(a, values.get(j));
+                    }
+                }
+            }
+            if (!hasActive) {
+                continue;
+            }
+
+            // Pairs with different boxes, see queryIntersect()
+            System.arraycopy(key, 0, min, dims, dims);
+            System.arraycopy(key, dims, max, 0, dims);
+            if (!includeTouching && !shrink(min, max)) {
+                continue;
+            }
+            if (isActive == null) {
+                // Every pair is found from the box that starts first, so we can skip all boxes that start earlier.
+                min[0] = key[0];
+            }
+            query = query == null ? pht.query(min, max) : query.reset(min, max);
+            while (query.hasNext()) {
+                PhEntry<Object> entry2 = query.nextEntryReuse();
+                int order = compareKeys(key, entry2.getKey());
+                if (order == 0 || (isActive == null && order > 0)) {
+                    continue;
+                }
+                List<T> values2 = toList(entry2.getValue());
+                for (int i = 0; i < values.size(); i++) {
+                    T a = values.get(i);
+                    if (isActive != null && !isActive.test(a)) {
+                        continue;
+                    }
+                    for (int j = 0; j < values2.size(); j++) {
+                        T b = values2.get(j);
+                        // If both are active then we find the pair twice
+                        if (order < 0 || !isActive.test(b)) {
+                            callback.accept(a, b);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean hasVolume(long[] key) {
+        for (int d = 0; d < dims; d++) {
+            if (key[d] >= key[dims + d]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Shrink an intersection query so that it excludes boxes that only touch the query box.
+     * @return {@code false} if no box can match
+     */
+    private boolean shrink(long[] min, long[] max) {
+        for (int d = 0; d < dims; d++) {
+            if (min[dims + d] == Long.MAX_VALUE || max[d] == Long.MIN_VALUE) {
+                return false;
+            }
+            min[dims + d]++;
+            max[d]--;
+        }
+        return true;
+    }
+
+    /** Report all pairs of values with different keys. */
+    private void reportPairs(Object entry1, Object entry2, BiConsumer<? super T, ? super T> callback) {
+        if (entry1 instanceof ArrayList || entry2 instanceof ArrayList) {
+            List<T> values2 = toList(entry2);
+            toList(entry1).forEach(a -> values2.forEach(b -> callback.accept(a, b)));
+        } else {
+            callback.accept(asT(entry1), asT(entry2));
+        }
+    }
+
+    /** Report all pairs of values with the same key. */
+    private void reportPairs(Object entry, BiConsumer<? super T, ? super T> callback) {
+        if (entry instanceof ArrayList) {
+            ArrayList<T> values = asList(entry);
+            for (int i = 0; i < values.size(); i++) {
+                for (int j = i + 1; j < values.size(); j++) {
+                    callback.accept(values.get(i), values.get(j));
+                }
+            }
+        }
+    }
+
+    private static int compareKeys(long[] key1, long[] key2) {
+        for (int i = 0; i < key1.length; i++) {
+            if (key1[i] != key2[i]) {
+                return key1[i] < key2[i] ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+
+    private List<T> toList(Object entry) {
+        return entry instanceof ArrayList ? asList(entry) : Collections.singletonList(asT(entry));
     }
 
     /**
